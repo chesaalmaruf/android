@@ -1,0 +1,428 @@
+<!DOCTYPE html><html lang="id"><head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Buat Laporan — Suara Masyarakat Kecil</title>
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <script id="tailwind-config">/** @type {import('tailwindcss').Config} */
+globalThis.tailwind = globalThis.tailwind || {};
+globalThis.tailwind.config = {
+  darkMode: 'class',
+  theme: {
+    extend: {
+      colors: {
+        'severity-critical': '#BA1A1A',
+        'severity-critical-bg': '#FFDAD6',
+        'severity-critical-text': '#93000A',
+        'severity-moderate': '#B45309',
+        'severity-moderate-bg': '#FEF3C7',
+        'severity-moderate-text': '#78350F',
+        'severity-mild': '#0D6E52',
+        'severity-mild-bg': '#D1FAE5',
+        'severity-mild-text': '#064E3B',
+        'light-primary': '#00543D',
+        'light-on-primary': '#FFFFFF',
+        'light-primary-container': '#0D6E52',
+        'light-on-primary-container': '#99EDCA',
+        'light-secondary': '#904D00',
+        'light-on-secondary': '#FFFFFF',
+        'light-secondary-container': '#FE932C',
+        'light-on-secondary-container': '#663500',
+        'light-tertiary': '#79332E',
+        'light-on-tertiary': '#FFFFFF',
+        'light-error': '#BA1A1A',
+        'light-on-error': '#FFFFFF',
+        'light-error-container': '#FFDAD6',
+        'light-on-error-container': '#93000A',
+        'light-background': '#F7FAF6',
+        'light-on-background': '#181D1A',
+        'light-surface': '#F7FAF6',
+        'light-surface-container-lowest': '#FFFFFF',
+        'light-surface-container-low': '#F1F5F0',
+        'light-surface-container': '#EBEFEA',
+        'light-surface-container-high': '#E5E9E5',
+        'light-surface-container-highest': '#E0E3DF',
+        'light-on-surface': '#181D1A',
+        'light-surface-variant': '#DAE5DE',
+        'light-on-surface-variant': '#3F4944',
+        'light-outline': '#6F7A73',
+        'light-outline-variant': '#BEC9C2',
+        'light-inverse-surface': '#2D312F',
+        'light-inverse-on-surface': '#EEF2ED',
+        'dark-primary': '#83D7B5',
+        'dark-on-primary': '#003828',
+        'dark-primary-container': '#0D6E52',
+        'dark-on-primary-container': '#99EDCA',
+        'dark-secondary': '#FFB77D',
+        'dark-on-secondary': '#4D2600',
+        'dark-secondary-container': '#D97707',
+        'dark-on-secondary-container': '#3C1C00',
+        'dark-tertiary': '#FFB3AC',
+        'dark-on-tertiary': '#591B18',
+        'dark-error': '#FFB4AB',
+        'dark-on-error': '#690005',
+        'dark-error-container': '#93000A',
+        'dark-on-error-container': '#FFDAD6',
+        'dark-background': '#101412',
+        'dark-on-background': '#E0E3DF',
+        'dark-surface': '#101412',
+        'dark-surface-container-lowest': '#0B0F0D',
+        'dark-surface-container-low': '#181D1A',
+        'dark-surface-container': '#1C211E',
+        'dark-surface-container-high': '#262B28',
+        'dark-surface-container-highest': '#313633',
+        'dark-on-surface': '#E0E3DF',
+        'dark-surface-variant': '#3F4944',
+        'dark-on-surface-variant': '#BEC9C2',
+        'dark-outline': '#88938D',
+        'dark-outline-variant': '#3F4944',
+        'dark-inverse-surface': '#E0E3DF',
+        'dark-inverse-on-surface': '#2D312F',
+      },
+      borderRadius: {
+        'sm': '4px',
+        'badge': '6px',
+        'DEFAULT': '8px',
+        'md': '12px',
+        'lg': '16px',
+        'full': '9999px',
+      },
+      spacing: {
+        'gutter-xs': '4px',
+        'gutter-sm': '8px',
+        'gutter-md': '12px',
+        'gutter-lg': '16px',
+        'gutter-xl': '20px',
+        'section': '24px',
+        'page-margin': '20px',
+      },
+      fontFamily: {
+        'display': ['"Work Sans"', 'sans-serif'],
+        'headline': ['"Work Sans"', 'sans-serif'],
+        'title': ['"Work Sans"', 'sans-serif'],
+        'body': ['"Manrope"', 'sans-serif'],
+        'label': ['"Manrope"', 'sans-serif'],
+        'mono': ['"Reddit Mono"', 'monospace'],
+      },
+      fontSize: {
+        'display-lg': ['36px', { lineHeight: '42px', letterSpacing: '-0.5px', fontWeight: '700' }],
+        'display-lg-mobile': ['28px', { lineHeight: '34px', letterSpacing: '-0.25px', fontWeight: '700' }],
+        'headline-lg': ['24px', { lineHeight: '30px', letterSpacing: '-0.25px', fontWeight: '700' }],
+        'headline-md': ['20px', { lineHeight: '26px', letterSpacing: '-0.15px', fontWeight: '600' }],
+        'title-md': ['16px', { lineHeight: '22px', letterSpacing: '0px', fontWeight: '600' }],
+        'body-lg': ['16px', { lineHeight: '24px', letterSpacing: '0px', fontWeight: '400' }],
+        'body-md': ['14px', { lineHeight: '20px', letterSpacing: '0px', fontWeight: '400' }],
+        'body-sm': ['12px', { lineHeight: '16px', letterSpacing: '0.1px', fontWeight: '500' }],
+        'label-lg': ['14px', { lineHeight: '20px', letterSpacing: '0.1px', fontWeight: '600' }],
+        'label-sm': ['11px', { lineHeight: '14px', letterSpacing: '0.2px', fontWeight: '600' }],
+        'mono-sm': ['12px', { lineHeight: '16px', letterSpacing: '0px', fontWeight: '500' }],
+      },
+      transitionDuration: {
+        'state-change': '100ms',
+        'surface-enter': '220ms',
+        'surface-exit': '150ms',
+      },
+      transitionDelay: {
+        'state-change': '0ms',
+        'surface-enter': '0ms',
+        'surface-exit': '0ms',
+      },
+      transitionTimingFunction: {
+        'state-change': 'ease-out',
+        'surface-enter': 'cubic-bezier(0.2, 0, 0, 1)',
+        'surface-exit': 'cubic-bezier(0.3, 0, 1, 1)',
+      },
+    },
+  },
+};
+if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
+</script>
+  <link href="https://fonts.googleapis.com/css2?family=Work+Sans:wght@600;700&amp;family=Manrope:wght@400;500;600;700&amp;family=Reddit+Mono:wght@500&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=block" rel="stylesheet">
+  <style>.material-symbols-outlined, .material-symbols-rounded, .material-symbols-sharp, .material-icons { display: inline-block; width: 1em; height: 1em; line-height: 1 !important; box-sizing: content-box; overflow: hidden; white-space: nowrap; direction: ltr; vertical-align: middle; }</style>
+</head>
+<body class="bg-light-surface text-light-on-surface font-body antialiased">
+  <div class="min-h-[884px] max-w-md mx-auto bg-light-surface flex flex-col relative pb-28" data-stitch-vh="min-h-[884px]===min-h-screen">
+
+    <!-- Top App Bar (Shared Shell) -->
+    <header class="sticky top-0 z-30 bg-light-surface border-b border-light-outline-variant px-page-margin py-gutter-md flex items-center justify-between gap-gutter-md">
+      <div class="flex items-center gap-gutter-md min-w-0">
+        <div class="w-9 h-9 rounded bg-light-primary text-light-on-primary flex items-center justify-center shrink-0">
+          <span class="material-symbols-outlined text-title-md" aria-hidden="true">campaign</span>
+        </div>
+        <div class="min-w-0">
+          <h1 data-design-text-token="title-md" class="font-headline text-title-md text-light-on-surface leading-tight">Suara Masyarakat Kecil</h1>
+        </div>
+      </div>
+
+      <button type="button" id="network-status-toggle" data-online="true" aria-label="Status koneksi: Online. Ketuk untuk simulasi Offline" class="inline-flex items-center gap-gutter-xs px-gutter-sm py-gutter-xs rounded-badge bg-severity-mild-bg text-severity-mild-text border border-light-outline-variant font-label text-label-sm transition-colors duration-state-change ease-state-change shrink-0" fdprocessedid="ct5l2">
+        <span class="w-2 h-2 rounded-full bg-severity-mild shrink-0" aria-hidden="true"></span>
+        <span data-design-text-token="label-sm">Online</span>
+      </button>
+    </header>
+
+    <!-- Main Content: Create Report Form -->
+    <main class="px-page-margin pt-gutter-lg flex flex-col gap-section">
+
+      <!-- Page Heading -->
+      <section aria-label="Judul Formulir" class="flex flex-col gap-gutter-xs">
+        <h2 data-design-text-token="headline-lg" class="font-headline text-headline-lg text-light-on-surface">Buat Laporan Baru</h2>
+        <p data-design-text-token="body-sm" class="font-body text-body-sm text-light-on-surface-variant">Lengkapi titik lokasi, jenis hambatan, dan foto bukti kondisi di lapangan.</p>
+      </section>
+
+      <form class="flex flex-col gap-section" onsubmit="return false;">
+
+        <!-- 1. Lokasi Kejadian (GPS + Mini Map + Geocoder) -->
+        <section aria-label="Lokasi Kejadian" class="bg-light-surface-container-lowest border border-light-outline-variant rounded p-gutter-lg flex flex-col gap-gutter-md">
+          <div class="flex items-center justify-between gap-gutter-sm">
+            <h3 data-design-text-token="title-md" class="font-title text-title-md text-light-on-surface">1. Lokasi Fasilitas</h3>
+            <span data-design-text-token="mono-sm" class="font-mono text-mono-sm text-light-primary tabular-nums">-6.2088, 106.8456</span>
+          </div>
+
+          <div id="location-map-container" class="relative rounded overflow-hidden border border-light-outline-variant bg-light-surface-container-low h-36 transition-all duration-state-change">
+            <img src="https://lh3.googleusercontent.com/aida/ALJJyrBWulrrfVnhNAyvdAIQYMB2NdWim7kwNJsni6X603cG_5F_Me__3HnPIAouY1LkM38Fp5e_YX2BZvUTEY4HyAykyaLPTgN0tTzDagqJZXOwJ8JYtR5BL3REOtaF_toLS-RGwJDRIzSkC_vChMaxukH-AvJcursz_54KfYspUn6KNkMKUxycEpd2oIZ2t-_htHPOuqpkOEHhpZhFM6GzBx3BC5uoX5SUAWVwAn2i2EELLVrzOQFczMOS" alt="Pratinjau peta lokasi laporan" class="w-full h-full object-cover">
+            <div class="absolute inset-0 flex items-center justify-center pointer-events-none">
+              <div class="w-9 h-9 rounded-full bg-light-primary text-light-on-primary border-2 border-light-surface-container-lowest shadow-md flex items-center justify-center">
+                <span class="material-symbols-outlined text-title-md" aria-hidden="true">location_on</span>
+              </div>
+            </div>
+            
+          </div>
+
+          <div class="grid grid-cols-2 gap-gutter-sm">
+            <!-- COMPONENT: button-secondary -->
+            <button data-component-id="button-secondary" data-component-type="button" data-component-variant="secondary" type="button" class="inline-flex items-center justify-center gap-gutter-xs px-gutter-md py-gutter-sm rounded bg-light-surface-container-lowest border border-light-outline-variant text-light-on-surface font-label text-label-lg transition-colors duration-state-change hover:bg-light-surface-container-low" fdprocessedid="s6ssa">
+              <span class="material-symbols-outlined text-title-md text-light-primary" aria-hidden="true">my_location</span>
+              <span data-design-text-token="label-lg">Deteksi GPS</span>
+            </button>
+
+            <button data-component-id="button-secondary" data-component-type="button" data-component-variant="secondary" type="button" class="inline-flex items-center justify-center gap-gutter-xs px-gutter-md py-gutter-sm rounded bg-light-surface-container-lowest border border-light-outline-variant text-light-on-surface font-label text-label-lg transition-colors duration-state-change hover:bg-light-surface-container-low" fdprocessedid="uwki0q">
+              <span class="material-symbols-outlined text-title-md text-light-primary" aria-hidden="true">open_in_full</span>
+              <span data-design-text-token="label-lg">Pilih di Peta</span>
+            </button>
+          </div>
+
+          <div class="flex flex-col gap-gutter-xs">
+            <label for="place-name" data-design-text-token="label-lg" class="font-label text-label-lg text-light-on-surface">Nama Tempat / Patokan</label>
+            <input id="place-name" type="text" value="Halte TransJakarta Karet, Jl. Jend. Sudirman" placeholder="Contoh: Trotoar depan Stasiun Sudirman" class="w-full px-gutter-md py-gutter-sm rounded bg-light-surface-container-lowest border border-light-outline-variant font-body text-body-md text-light-on-surface focus:border-light-primary focus:ring-1 focus:ring-light-primary" fdprocessedid="nvuo9f">
+          </div>
+        </section>
+
+        <!-- 2. Kategori Ruang & Jenis Hambatan (Dynamic Spinners) -->
+        <section aria-label="Kategori dan Jenis Hambatan" class="bg-light-surface-container-lowest border border-light-outline-variant rounded p-gutter-lg flex flex-col gap-gutter-md">
+          <h3 data-design-text-token="title-md" class="font-title text-title-md text-light-on-surface">2. Klasifikasi Hambatan</h3>
+
+          <div class="flex flex-col gap-gutter-xs">
+            <label for="space-category" data-design-text-token="label-lg" class="font-label text-label-lg text-light-on-surface">Kategori Ruang</label>
+            <select id="space-category" class="w-full px-gutter-md py-gutter-sm rounded bg-light-surface-container-lowest border border-light-outline-variant font-body text-body-md text-light-on-surface focus:border-light-primary focus:ring-1 focus:ring-light-primary" fdprocessedid="2vt2g">
+              <option value="public_space">Ruang Publik &amp; Terbuka</option>
+              <option value="public_service">Fasilitas Umum &amp; Pelayanan</option>
+              <option value="transit">Transportasi &amp; Konektivitas</option>
+              <option value="residential">Kawasan Permukiman</option>
+            </select>
+          </div>
+
+          <div class="flex flex-col gap-gutter-xs">
+            <label for="barrier-type" data-design-text-token="label-lg" class="font-label text-label-lg text-light-on-surface">Jenis Hambatan</label>
+            <select id="barrier-type" class="w-full px-gutter-md py-gutter-sm rounded bg-light-surface-container-lowest border border-light-outline-variant font-body text-body-md text-light-on-surface focus:border-light-primary focus:ring-1 focus:ring-light-primary" fdprocessedid="usmmp">
+              <option value="0">Trotoar rusak, berlubang, atau amblas</option>
+              <option value="1">Guiding block terputus / mengelupas</option>
+              <option value="2">Ramp trotoar tidak ada atau terlalu curam</option>
+              <option value="3">Lubang drainase / penutup selokan terbuka</option>
+              <option value="4">Jalur terhalang bollard sempit atau parkir liar</option>
+              <option value="5">Akses taman berundak tanpa jalur kursi roda</option>
+              <option value="other">Pengaduan Lain</option>
+            </select>
+          </div>
+
+          <div id="other-barrier-wrap" class="hidden flex flex-col gap-gutter-xs">
+            <label for="other-barrier" data-design-text-token="label-lg" class="font-label text-label-lg text-light-on-surface">Sebutkan Jenis Hambatan</label>
+            <input id="other-barrier" type="text" placeholder="Tuliskan jenis hambatan secara singkat..." class="w-full px-gutter-md py-gutter-sm rounded bg-light-surface-container-lowest border border-light-outline-variant font-body text-body-md text-light-on-surface focus:border-light-primary focus:ring-1 focus:ring-light-primary">
+          </div>
+        </section>
+
+        <!-- 3. Tingkat Keparahan & Kelompok Terdampak -->
+        <section aria-label="Keparahan dan Kelompok Terdampak" class="bg-light-surface-container-lowest border border-light-outline-variant rounded p-gutter-lg flex flex-col gap-gutter-md">
+          <h3 data-design-text-token="title-md" class="font-title text-title-md text-light-on-surface">3. Dampak &amp; Keparahan</h3>
+
+          <fieldset class="flex flex-col gap-gutter-xs">
+            <legend data-design-text-token="label-lg" class="font-label text-label-lg text-light-on-surface mb-gutter-xs">Tingkat Keparahan</legend>
+            <div class="grid grid-cols-2 gap-gutter-sm">
+              <label class="flex items-center gap-gutter-sm p-gutter-sm rounded border border-light-outline-variant bg-light-surface cursor-pointer">
+                <input type="radio" name="severity" value="mild" class="text-light-primary focus:ring-light-primary">
+                <span data-design-text-token="body-md" class="font-body text-body-md text-light-on-surface">Ringan</span>
+              </label>
+              <label class="flex items-center gap-gutter-sm p-gutter-sm rounded border border-light-outline-variant bg-light-surface cursor-pointer">
+                <input type="radio" name="severity" value="moderate" checked class="text-light-primary focus:ring-light-primary">
+                <span data-design-text-token="body-md" class="font-body text-body-md text-light-on-surface">Sedang</span>
+              </label>
+              <label class="flex items-center gap-gutter-sm p-gutter-sm rounded border border-light-outline-variant bg-light-surface cursor-pointer">
+                <input type="radio" name="severity" value="severe" class="text-light-primary focus:ring-light-primary">
+                <span data-design-text-token="body-md" class="font-body text-body-md text-light-on-surface">Berat</span>
+              </label>
+              <label class="flex items-center gap-gutter-sm p-gutter-sm rounded border border-light-outline-variant bg-light-surface cursor-pointer">
+                <input type="radio" name="severity" value="critical" class="text-light-primary focus:ring-light-primary">
+                <span data-design-text-token="body-md" class="font-body text-body-md text-light-on-surface">Sangat Berat</span>
+              </label>
+            </div>
+          </fieldset>
+
+          
+        </section>
+
+        <!-- 4. Lampiran Foto & Catatan -->
+        <section aria-label="Lampiran Foto dan Catatan" class="bg-light-surface-container-lowest border border-light-outline-variant rounded p-gutter-lg flex flex-col gap-gutter-md">
+          <h3 data-design-text-token="title-md" class="font-title text-title-md text-light-on-surface">4. Foto Bukti &amp; Catatan</h3>
+
+          <div class="flex items-center gap-gutter-md">
+            <img src="https://lh3.googleusercontent.com/aida/ALJJyrARchDHI644oCIhjkk5beK9JrJzsKjHhbabyn8Zm-VLCQIvqaZ1bvzgu5cfKirKRZOmeiCXgV0oxY36Nn8ikKnY3tsLydXi62yIwAAVaOgL4mJPOJliutfLQbvnV6rYet5tSzilEGjVy-QOQ-YV-r5L6UMyPIg0CT_55Hbb1KQQJHVK5ExNldi-NoPodVmgKOm7Xu0OjHfnAGu7RJM0cieq678lHgql1dEGhWueyQuUfs3n9wfqI2d7n1HrrCM" alt="Pratinjau foto kondisi fasilitas yang dilaporkan" class="w-20 h-20 rounded-sm object-cover shrink-0 border border-light-outline-variant">
+            <div class="flex-1 flex flex-col gap-gutter-sm">
+              <button data-component-id="button-secondary" data-component-type="button" data-component-variant="secondary" type="button" class="w-full inline-flex items-center justify-center gap-gutter-xs px-gutter-md py-gutter-sm rounded bg-light-surface-container-lowest border border-light-outline-variant text-light-on-surface font-label text-label-lg transition-colors duration-state-change hover:bg-light-surface-container-low" fdprocessedid="49315g">
+                <span class="material-symbols-outlined text-title-md text-light-primary" aria-hidden="true">photo_camera</span>
+                <span data-design-text-token="label-lg">Ambil Foto</span>
+              </button>
+              <button data-component-id="button-secondary" data-component-type="button" data-component-variant="secondary" type="button" class="w-full inline-flex items-center justify-center gap-gutter-xs px-gutter-md py-gutter-sm rounded bg-light-surface-container-lowest border border-light-outline-variant text-light-on-surface font-label text-label-lg transition-colors duration-state-change hover:bg-light-surface-container-low" fdprocessedid="7lsnyb">
+                <span class="material-symbols-outlined text-title-md text-light-primary" aria-hidden="true">photo_library</span>
+                <span data-design-text-token="label-lg">Pilih Galeri</span>
+              </button>
+            </div>
+          </div>
+
+          <div class="flex flex-col gap-gutter-xs">
+            <label for="report-notes" data-design-text-token="label-lg" class="font-label text-label-lg text-light-on-surface">Catatan Tambahan</label>
+            <textarea id="report-notes" rows="3" placeholder="Jelaskan kondisi hambatan atau patokan lokasi agar mudah ditemukan..." class="w-full px-gutter-md py-gutter-sm rounded bg-light-surface-container-lowest border border-light-outline-variant font-body text-body-md text-light-on-surface focus:border-light-primary focus:ring-1 focus:ring-light-primary"></textarea>
+          </div>
+        </section>
+
+        <!-- Submit Button -->
+        <!-- COMPONENT: button-primary -->
+        <button data-component-id="button-primary" data-component-type="button" data-component-variant="primary" type="submit" class="w-full inline-flex items-center justify-center gap-gutter-sm px-gutter-xl py-gutter-lg rounded bg-light-primary text-light-on-primary font-label text-label-lg transition-colors duration-state-change ease-state-change hover:bg-light-primary-container focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-light-primary active:scale-[0.98]" fdprocessedid="yg0nct">
+          <span class="material-symbols-outlined text-title-md" aria-hidden="true">send</span>
+          <span data-design-text-token="label-lg">Kirim Laporan</span>
+        </button>
+
+      </form>
+    </main>
+
+    <!-- Bottom Navigation Bar (Shared Shell) -->
+    <nav aria-label="Navigasi Utama" class="fixed bottom-0 left-0 right-0 z-30 max-w-md mx-auto bg-light-surface-container-lowest border-t border-light-outline-variant px-gutter-md py-gutter-sm grid grid-cols-3">
+      <a href="#beranda" class="flex flex-col items-center justify-center gap-gutter-xs py-gutter-xs text-light-on-surface-variant hover:text-light-on-surface transition-colors duration-state-change">
+        <span class="material-symbols-outlined text-headline-md" aria-hidden="true">home</span>
+        <span data-design-text-token="label-sm" class="font-label text-label-sm">Beranda</span>
+      </a>
+
+      <a href="#buat-laporan" aria-current="page" class="flex flex-col items-center justify-center gap-gutter-xs py-gutter-xs text-light-primary">
+        <span class="material-symbols-outlined text-headline-md" style="font-variation-settings: &#39;FILL&#39; 1;" aria-hidden="true">add_location_alt</span>
+        <span data-design-text-token="label-sm" class="font-label text-label-sm">Buat Laporan</span>
+      </a>
+
+      <a href="#lacak-laporan" class="flex flex-col items-center justify-center gap-gutter-xs py-gutter-xs text-light-on-surface-variant hover:text-light-on-surface transition-colors duration-state-change">
+        <span class="material-symbols-outlined text-headline-md" aria-hidden="true">assignment_turned_in</span>
+        <span data-design-text-token="label-sm" class="font-label text-label-sm">Lacak Laporan</span>
+      </a>
+    </nav>
+
+  </div>
+
+  <script>
+    (function () {
+      const barriersByCategory = {
+        public_space: [
+          'Trotoar rusak, berlubang, atau amblas',
+          'Guiding block terputus / mengelupas',
+          'Ramp trotoar tidak ada atau terlalu curam',
+          'Lubang drainase / penutup selokan terbuka',
+          'Jalur terhalang bollard sempit atau parkir liar',
+          'Akses taman berundak tanpa jalur kursi roda'
+        ],
+        public_service: [
+          'Pintu masuk gedung tanpa ramp kursi roda',
+          'Toilet khusus disabilitas tidak tersedia / rusak',
+          'Loket pelayanan terlalu sempit bagi kursi roda',
+          'Tangga gedung tanpa pegangan rambat (handrail)',
+          'Lantai selasar licin atau tanpa penanda tunanetra',
+          'Area parkir disabilitas tidak ada / terhalang'
+        ],
+        transit: [
+          'Halte / peron terlalu tinggi tanpa ramp',
+          'Zebra cross tanpa ramp trotoar atau sinyal suara',
+          'Jembatan penyeberangan terlalu curam',
+          'Guiding block menuju halte / stasiun terputus',
+          'Titik turun-naik penumpang terhalang parkir liar',
+          'Minim penerangan & rambu tidak ramah low-vision'
+        ],
+        residential: [
+          'Jalan gang permukiman berlubang parah',
+          'Saluran air permukiman terbuka tanpa penutup',
+          'Tanjakan gang terlalu curam atau licin',
+          'Akses kursi roda terhalang portal sempit',
+          'Permukaan paving jalan warga pecah',
+          'Jalur warga minim penerangan & pembatas tepi'
+        ]
+      };
+
+      const catSelect = document.getElementById('space-category');
+      const barSelect = document.getElementById('barrier-type');
+      const otherWrap = document.getElementById('other-barrier-wrap');
+
+      if (catSelect && barSelect) {
+        catSelect.addEventListener('change', () => {
+          const list = barriersByCategory[catSelect.value] || [];
+          barSelect.innerHTML = list
+            .map((label, idx) => `<option value="${idx}">${label}</option>`)
+            .join('') + '<option value="other">Pengaduan Lain</option>';
+          otherWrap.classList.add('hidden');
+        });
+
+        barSelect.addEventListener('change', () => {
+          otherWrap.classList.toggle('hidden', barSelect.value !== 'other');
+        });
+      }
+
+      const netBtn = document.getElementById('network-status-toggle');
+      if (netBtn) {
+        netBtn.addEventListener('click', () => {
+          const isOnline = netBtn.getAttribute('data-online') === 'true';
+          const nextOnline = !isOnline;
+          netBtn.setAttribute('data-online', String(nextOnline));
+          const dot = netBtn.querySelector('span:first-child');
+          const label = netBtn.querySelector('span:last-child');
+          if (nextOnline) {
+            netBtn.className = 'inline-flex items-center gap-gutter-xs px-gutter-sm py-gutter-xs rounded-badge bg-severity-mild-bg text-severity-mild-text border border-light-outline-variant font-label text-label-sm transition-colors duration-state-change ease-state-change shrink-0';
+            dot.className = 'w-2 h-2 rounded-full bg-severity-mild shrink-0';
+            label.textContent = 'Online';
+          } else {
+            netBtn.className = 'inline-flex items-center gap-gutter-xs px-gutter-sm py-gutter-xs rounded-badge bg-severity-critical-bg text-severity-critical-text border border-light-outline-variant font-label text-label-sm transition-colors duration-state-change ease-state-change shrink-0';
+            dot.className = 'w-2 h-2 rounded-full bg-severity-critical shrink-0';
+            label.textContent = 'Offline';
+          }
+        });
+      }
+
+      const expandMapBtn = document.getElementById('expand-map-btn');
+      const mapContainer = document.getElementById('location-map-container');
+      if (expandMapBtn && mapContainer) {
+        expandMapBtn.addEventListener('click', () => {
+          const isExpanded = expandMapBtn.getAttribute('data-expanded') === 'true';
+          const nextExpanded = !isExpanded;
+          expandMapBtn.setAttribute('data-expanded', String(nextExpanded));
+          expandMapBtn.setAttribute('aria-expanded', String(nextExpanded));
+          const icon = expandMapBtn.querySelector('.material-symbols-outlined');
+          if (nextExpanded) {
+            mapContainer.classList.remove('h-36');
+            mapContainer.classList.add('h-80');
+            if (icon) icon.textContent = 'close_fullscreen';
+            expandMapBtn.setAttribute('aria-label', 'Perkecil peta');
+            expandMapBtn.setAttribute('title', 'Perkecil peta');
+          } else {
+            mapContainer.classList.remove('h-80');
+            mapContainer.classList.add('h-36');
+            if (icon) icon.textContent = 'open_in_full';
+            expandMapBtn.setAttribute('aria-label', 'Perlebar peta');
+            expandMapBtn.setAttribute('title', 'Perlebar peta');
+          }
+        });
+      }
+    })();
+  </script>
+
+<span id="PING_CONTENT_PUSH_NOTIFICATION" style="display: none;"></span><span id="PING_IFRAME_FORM_DETECTION" style="display: none;"></span><span id="PING_CONTENT_PUSH_NOTIFICATION" style="display: none;"></span><span id="PING_IFRAME_FORM_DETECTION" style="display: none;"></span></body></html>
