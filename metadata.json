@@ -1,0 +1,8 @@
+{
+  "name": "Suara Masyarakat",
+  "description": "Platform pelaporan dan pemetaan aksesibilitas ruang publik berbasis lokasi untuk warga dan pengelola.",
+  "requestFramePermissions": [],
+  "majorCapabilities": [
+    "MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"
+  ]
+}

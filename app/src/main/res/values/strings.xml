@@ -1,0 +1,34 @@
+<resources>
+    <string name="app_name">Suara Masyarakat</string>
+    <string name="header_brand_title">Suara Masyarakat Kecil</string>
+    <string name="header_admin_title">ADMIN Masyarakat Kecil</string>
+    <string name="status_online">Online</string>
+    <string name="status_offline">Offline</string>
+
+    <string name="onboarding_slide1_badge">Layanan Masyarakat</string>
+    <string name="onboarding_slide1_title">Bebaskan Jalur Pemandu Tunanetra</string>
+    <string name="onboarding_slide1_body">Jangan parkir atau meletakkan barang di atas ubin pemandu kuning agar pejalan kaki disabilitas tetap aman melintas.</string>
+
+    <string name="onboarding_slide2_badge">Edukasi Aksesibilitas</string>
+    <string name="onboarding_slide2_title">Jaga Akses Ramp Kursi Roda &amp; Lansia</string>
+    <string name="onboarding_slide2_body">Ramp trotoar dan halte yang landai serta bebas hambatan membantu mobilitas penyandang disabilitas dan lansia.</string>
+
+    <string name="onboarding_slide3_badge">Lapor Cepat</string>
+    <string name="onboarding_slide3_title">Laporkan Kerusakan Tanpa Registrasi</string>
+    <string name="onboarding_slide3_body">Cukup ambil foto, tentukan titik koordinat di peta, dan pantau progres perbaikan langsung dari perangkat Anda.</string>
+
+    <string name="onboarding_enter_cta">Masuk</string>
+    <string name="onboarding_privacy_note">Tanpa akun — riwayat laporan tersimpan di perangkat Anda</string>
+
+    <string name="nav_home">Beranda</string>
+    <string name="nav_create">Buat Laporan</string>
+    <string name="nav_track">Lacak Laporan</string>
+    <string name="nav_admin_inbox">Laporan Masuk</string>
+    <string name="nav_admin_map">Peta Sebaran</string>
+    <string name="nav_admin_recap">Rekap</string>
+
+    <string name="cat_public_space">Ruang Publik</string>
+    <string name="cat_public_service">Fasilitas Umum</string>
+    <string name="cat_transit">Transportasi</string>
+    <string name="cat_residential">Permukiman</string>
+</resources>
