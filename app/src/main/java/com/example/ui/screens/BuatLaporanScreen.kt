@@ -21,6 +21,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -31,6 +32,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.Send
 import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.Layers
 import androidx.compose.material.icons.filled.LocationOn
 import androidx.compose.material.icons.filled.MyLocation
 import androidx.compose.material.icons.filled.OpenInFull
@@ -55,9 +57,11 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableDoubleStateOf
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -66,6 +70,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
@@ -106,8 +111,8 @@ fun BuatLaporanScreen(
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
 
-    var latitude by remember { mutableDoubleStateOf(-6.2088) }
-    var longitude by remember { mutableDoubleStateOf(106.8456) }
+    var latitude by remember { mutableDoubleStateOf(-6.1754) }
+    var longitude by remember { mutableDoubleStateOf(106.8272) }
     var placeName by remember { mutableStateOf("") }
     var district by remember { mutableStateOf("") }
     var address by remember { mutableStateOf("") }
@@ -141,8 +146,8 @@ fun BuatLaporanScreen(
                 latitude = coords.first
                 longitude = coords.second
                 val geo = LocationHelper.reverseGeocode(context, latitude, longitude)
-                if (placeName.isBlank()) placeName = geo.placeName
-                if (district.isBlank()) district = geo.district
+                if (!geo.isFallback || placeName.isBlank()) placeName = geo.placeName
+                if (!geo.isFallback || district.isBlank()) district = geo.district
                 address = geo.address
                 onShowMessage("Lokasi GPS berhasil diperbarui")
             } else {
@@ -259,32 +264,37 @@ fun BuatLaporanScreen(
                         .fillMaxWidth()
                         .height(148.dp)
                         .clip(RoundedCornerShape(8.dp))
+                        .clipToBounds()
                         .border(1.dp, MaterialTheme.colorScheme.outlineVariant, RoundedCornerShape(8.dp))
+                        .clickable { showMapPicker = true }
                 ) {
                     OsmReportsMap(
                         reports = emptyList(),
                         centerLat = latitude,
                         centerLon = longitude,
-                        zoomLevel = 15.0,
+                        zoomLevel = 16.0,
                         interactive = false,
+                        showAttribution = false,
                         modifier = Modifier.fillMaxSize()
                     )
+                    // Exact center target dot under pin tip
                     Box(
                         modifier = Modifier
                             .align(Alignment.Center)
-                            .size(36.dp)
+                            .size(8.dp)
                             .clip(CircleShape)
                             .background(MaterialTheme.colorScheme.primary)
-                            .border(2.dp, MaterialTheme.colorScheme.surfaceContainerLowest, CircleShape),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Icon(
-                            imageVector = Icons.Default.LocationOn,
-                            contentDescription = "Titik Lokasi",
-                            tint = MaterialTheme.colorScheme.onPrimary,
-                            modifier = Modifier.size(20.dp)
-                        )
-                    }
+                            .border(1.5.dp, MaterialTheme.colorScheme.surfaceContainerLowest, CircleShape)
+                    )
+                    Icon(
+                        imageVector = Icons.Default.LocationOn,
+                        contentDescription = "Titik Lokasi",
+                        tint = MaterialTheme.colorScheme.primary,
+                        modifier = Modifier
+                            .align(Alignment.Center)
+                            .offset(y = (-17).dp)
+                            .size(36.dp)
+                    )
                 }
 
                 Row(
@@ -757,8 +767,39 @@ fun BuatLaporanScreen(
 
     // Full-screen Map Picker Dialog
     if (showMapPicker) {
+        var pickerTargetLat by remember { mutableDoubleStateOf(latitude) }
+        var pickerTargetLon by remember { mutableDoubleStateOf(longitude) }
         var pickerLat by remember { mutableDoubleStateOf(latitude) }
         var pickerLon by remember { mutableDoubleStateOf(longitude) }
+        var pickerSatellite by remember { mutableStateOf(false) }
+        var pickerRecenterToken by remember { mutableIntStateOf(0) }
+
+        val centerPickerOnGps: () -> Unit = {
+            scope.launch {
+                val coords = LocationHelper.getCurrentLocation(context)
+                if (coords != null) {
+                    pickerTargetLat = coords.first
+                    pickerTargetLon = coords.second
+                    pickerLat = coords.first
+                    pickerLon = coords.second
+                    pickerRecenterToken++
+                } else {
+                    onShowMessage("GPS belum tersedia, geser peta secara manual.")
+                }
+            }
+        }
+
+        val pickerPermissionLauncher = rememberLauncherForActivityResult(
+            contract = ActivityResultContracts.RequestMultiplePermissions()
+        ) { grants ->
+            val granted = grants[Manifest.permission.ACCESS_FINE_LOCATION] == true ||
+                grants[Manifest.permission.ACCESS_COARSE_LOCATION] == true
+            if (granted) {
+                centerPickerOnGps()
+            } else {
+                onShowMessage("Izin lokasi ditolak")
+            }
+        }
 
         Dialog(
             onDismissRequest = { showMapPicker = false },
@@ -771,9 +812,11 @@ fun BuatLaporanScreen(
                 Box(modifier = Modifier.fillMaxSize()) {
                     OsmReportsMap(
                         reports = emptyList(),
-                        centerLat = pickerLat,
-                        centerLon = pickerLon,
-                        zoomLevel = 16.0,
+                        centerLat = pickerTargetLat,
+                        centerLon = pickerTargetLon,
+                        zoomLevel = 16.5,
+                        isSatellite = pickerSatellite,
+                        recenterToken = pickerRecenterToken,
                         onCenterChanged = { lat, lon ->
                             pickerLat = lat
                             pickerLon = lon
@@ -781,22 +824,24 @@ fun BuatLaporanScreen(
                         modifier = Modifier.fillMaxSize()
                     )
 
-                    // Center Pin
+                    // Exact center target dot under teardrop pin tip
                     Box(
                         modifier = Modifier
                             .align(Alignment.Center)
-                            .size(44.dp)
+                            .size(10.dp)
                             .clip(CircleShape)
                             .background(MaterialTheme.colorScheme.primary)
-                            .border(3.dp, MaterialTheme.colorScheme.surfaceContainerLowest, CircleShape),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Icon(
-                            imageVector = Icons.Default.LocationOn,
-                            contentDescription = "Pin Lokasi",
-                            tint = MaterialTheme.colorScheme.onPrimary
-                        )
-                    }
+                            .border(2.dp, MaterialTheme.colorScheme.surfaceContainerLowest, CircleShape)
+                    )
+                    Icon(
+                        imageVector = Icons.Default.LocationOn,
+                        contentDescription = "Pin Lokasi",
+                        tint = MaterialTheme.colorScheme.primary,
+                        modifier = Modifier
+                            .align(Alignment.Center)
+                            .offset(y = (-22).dp)
+                            .size(46.dp)
+                    )
 
                     // Top bar overlay
                     Surface(
@@ -830,6 +875,83 @@ fun BuatLaporanScreen(
                         }
                     }
 
+                    // Layer & GPS buttons above Confirm button
+                    Column(
+                        modifier = Modifier
+                            .align(Alignment.BottomEnd)
+                            .padding(end = 20.dp, bottom = 84.dp),
+                        verticalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        Surface(
+                            shape = RoundedCornerShape(8.dp),
+                            color = if (pickerSatellite) {
+                                MaterialTheme.colorScheme.primary
+                            } else {
+                                MaterialTheme.colorScheme.surfaceContainerLowest
+                            },
+                            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+                            shadowElevation = 4.dp,
+                            modifier = Modifier
+                                .size(44.dp)
+                                .minimumInteractiveComponentSize()
+                                .clip(RoundedCornerShape(8.dp))
+                                .clickable { pickerSatellite = !pickerSatellite }
+                        ) {
+                            Box(contentAlignment = Alignment.Center) {
+                                Icon(
+                                    imageVector = Icons.Default.Layers,
+                                    contentDescription = if (pickerSatellite) "Peta Klasik" else "Peta Satelit",
+                                    tint = if (pickerSatellite) {
+                                        MaterialTheme.colorScheme.onPrimary
+                                    } else {
+                                        MaterialTheme.colorScheme.onSurface
+                                    },
+                                    modifier = Modifier.size(20.dp)
+                                )
+                            }
+                        }
+
+                        Surface(
+                            shape = RoundedCornerShape(8.dp),
+                            color = MaterialTheme.colorScheme.surfaceContainerLowest,
+                            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+                            shadowElevation = 4.dp,
+                            modifier = Modifier
+                                .size(44.dp)
+                                .minimumInteractiveComponentSize()
+                                .clip(RoundedCornerShape(8.dp))
+                                .clickable {
+                                    val hasFine = ContextCompat.checkSelfPermission(
+                                        context,
+                                        Manifest.permission.ACCESS_FINE_LOCATION
+                                    ) == PackageManager.PERMISSION_GRANTED
+                                    val hasCoarse = ContextCompat.checkSelfPermission(
+                                        context,
+                                        Manifest.permission.ACCESS_COARSE_LOCATION
+                                    ) == PackageManager.PERMISSION_GRANTED
+                                    if (hasFine || hasCoarse) {
+                                        centerPickerOnGps()
+                                    } else {
+                                        pickerPermissionLauncher.launch(
+                                            arrayOf(
+                                                Manifest.permission.ACCESS_FINE_LOCATION,
+                                                Manifest.permission.ACCESS_COARSE_LOCATION
+                                            )
+                                        )
+                                    }
+                                }
+                        ) {
+                            Box(contentAlignment = Alignment.Center) {
+                                Icon(
+                                    imageVector = Icons.Default.MyLocation,
+                                    contentDescription = "Pusatkan ke GPS",
+                                    tint = MaterialTheme.colorScheme.primary,
+                                    modifier = Modifier.size(20.dp)
+                                )
+                            }
+                        }
+                    }
+
                     // Confirm Button
                     Button(
                         onClick = {
@@ -838,8 +960,8 @@ fun BuatLaporanScreen(
                             showMapPicker = false
                             scope.launch {
                                 val geo = LocationHelper.reverseGeocode(context, pickerLat, pickerLon)
-                                if (placeName.isBlank()) placeName = geo.placeName
-                                if (district.isBlank()) district = geo.district
+                                if (!geo.isFallback || placeName.isBlank()) placeName = geo.placeName
+                                if (!geo.isFallback || district.isBlank()) district = geo.district
                                 address = geo.address
                             }
                         },

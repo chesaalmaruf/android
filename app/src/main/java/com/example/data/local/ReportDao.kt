@@ -54,4 +54,20 @@ interface ReportDao {
         photoAfterPath: String?,
         updatedAtMillis: Long
     )
+
+    @Query(
+        """
+        UPDATE reports
+        SET latitude = :latitude,
+            longitude = :longitude,
+            address = :address
+        WHERE id = :reportId
+        """
+    )
+    suspend fun updateCoordinates(
+        reportId: String,
+        latitude: Double,
+        longitude: Double,
+        address: String
+    )
 }

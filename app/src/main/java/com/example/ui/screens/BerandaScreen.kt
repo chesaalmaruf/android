@@ -51,6 +51,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
@@ -60,6 +61,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import androidx.core.content.ContextCompat
+import androidx.compose.runtime.mutableIntStateOf
 import com.example.data.local.ReportEntity
 import com.example.data.model.SeverityLevel
 import com.example.data.model.SpaceCategory
@@ -90,8 +92,9 @@ fun BerandaScreen(
     val civic = LocalCivicColors.current
     val listState = rememberLazyListState()
 
-    var mapCenterLat by remember { mutableDoubleStateOf(-6.1944) }
-    var mapCenterLon by remember { mutableDoubleStateOf(106.8294) }
+    var mapCenterLat by remember { mutableDoubleStateOf(-6.1889) }
+    var mapCenterLon by remember { mutableDoubleStateOf(106.8305) }
+    var recenterToken by remember { mutableIntStateOf(0) }
     var showFullMapDialog by remember { mutableStateOf(false) }
 
     val filteredReports = remember(reports, severityFilter, categoryFilter) {
@@ -108,6 +111,7 @@ fun BerandaScreen(
             if (coords != null) {
                 mapCenterLat = coords.first
                 mapCenterLon = coords.second
+                recenterToken++
                 onShowMessage("Peta dipusatkan ke lokasi GPS Anda")
             } else {
                 onShowMessage("GPS belum tersedia, menampilkan pusat kota")
@@ -162,14 +166,17 @@ fun BerandaScreen(
                 modifier = Modifier
                     .fillMaxWidth()
                     .height(310.dp)
+                    .clipToBounds()
                     .background(MaterialTheme.colorScheme.surfaceContainerLow)
             ) {
                 OsmReportsMap(
                     reports = filteredReports,
                     centerLat = mapCenterLat,
                     centerLon = mapCenterLon,
-                    zoomLevel = 13.0,
+                    zoomLevel = 12.6,
                     isSatellite = isSatelliteMap,
+                    recenterToken = recenterToken,
+                    fitReportsBounds = true,
                     onMarkerClick = { report -> onReportClick(report.id) },
                     modifier = Modifier.fillMaxSize()
                 )
@@ -484,8 +491,10 @@ fun BerandaScreen(
                         reports = filteredReports,
                         centerLat = mapCenterLat,
                         centerLon = mapCenterLon,
-                        zoomLevel = 13.5,
+                        zoomLevel = 13.0,
                         isSatellite = isSatelliteMap,
+                        recenterToken = recenterToken,
+                        fitReportsBounds = true,
                         onMarkerClick = { report ->
                             showFullMapDialog = false
                             onReportClick(report.id)
@@ -519,6 +528,66 @@ fun BerandaScreen(
                                     imageVector = Icons.Default.Close,
                                     contentDescription = "Tutup Peta",
                                     tint = MaterialTheme.colorScheme.onSurface
+                                )
+                            }
+                        }
+                    }
+
+                    Row(
+                        modifier = Modifier
+                            .align(Alignment.BottomEnd)
+                            .padding(16.dp),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        Surface(
+                            shape = RoundedCornerShape(8.dp),
+                            color = if (isSatelliteMap) {
+                                MaterialTheme.colorScheme.primary
+                            } else {
+                                MaterialTheme.colorScheme.surfaceContainerLowest
+                            },
+                            border = BorderStroke(
+                                1.dp,
+                                if (isSatelliteMap) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outlineVariant
+                            ),
+                            shadowElevation = 4.dp,
+                            modifier = Modifier
+                                .size(44.dp)
+                                .minimumInteractiveComponentSize()
+                                .clip(RoundedCornerShape(8.dp))
+                                .clickable(onClick = onToggleMapLayer)
+                        ) {
+                            Box(contentAlignment = Alignment.Center) {
+                                Icon(
+                                    imageVector = Icons.Default.Layers,
+                                    contentDescription = if (isSatelliteMap) "Peta Klasik" else "Peta Satelit",
+                                    tint = if (isSatelliteMap) {
+                                        MaterialTheme.colorScheme.onPrimary
+                                    } else {
+                                        MaterialTheme.colorScheme.onSurface
+                                    },
+                                    modifier = Modifier.size(20.dp)
+                                )
+                            }
+                        }
+
+                        Surface(
+                            shape = RoundedCornerShape(8.dp),
+                            color = MaterialTheme.colorScheme.surfaceContainerLowest,
+                            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+                            shadowElevation = 4.dp,
+                            modifier = Modifier
+                                .size(44.dp)
+                                .minimumInteractiveComponentSize()
+                                .clip(RoundedCornerShape(8.dp))
+                                .clickable(onClick = ::requestGpsCenter)
+                        ) {
+                            Box(contentAlignment = Alignment.Center) {
+                                Icon(
+                                    imageVector = Icons.Default.MyLocation,
+                                    contentDescription = "Pusatkan ke lokasi GPS saya",
+                                    tint = MaterialTheme.colorScheme.primary,
+                                    modifier = Modifier.size(20.dp)
                                 )
                             }
                         }

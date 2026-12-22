@@ -194,6 +194,7 @@ fun ReportDetailScreen(
                         centerLon = report.longitude,
                         zoomLevel = 15.0,
                         interactive = false,
+                        showAttribution = false,
                         modifier = Modifier.fillMaxSize()
                     )
                 }

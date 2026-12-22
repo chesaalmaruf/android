@@ -702,10 +702,11 @@ private fun AdminMapView(
     Box(modifier = Modifier.fillMaxSize()) {
         OsmReportsMap(
             reports = reports,
-            centerLat = -6.1944,
-            centerLon = 106.8294,
-            zoomLevel = 13.0,
+            centerLat = -6.1889,
+            centerLon = 106.8305,
+            zoomLevel = 12.6,
             isSatellite = isSatelliteMap,
+            fitReportsBounds = true,
             onMarkerClick = { onReportClick(it.id) },
             modifier = Modifier.fillMaxSize()
         )

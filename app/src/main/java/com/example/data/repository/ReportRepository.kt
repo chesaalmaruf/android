@@ -36,7 +36,10 @@ class ReportRepository(
     fun observeReport(reportId: String): Flow<ReportEntity?> = reportDao.observeReportById(reportId)
 
     suspend fun ensureSeeded() {
-        if (reportDao.countReports() > 0) return
+        if (reportDao.countReports() > 0) {
+            reconcileSeededCoordinates()
+            return
+        }
         val deviceUid = prefs.getOrCreateDeviceUid()
         val now = System.currentTimeMillis()
         val minute = 60_000L
@@ -51,9 +54,9 @@ class ReportRepository(
                 isOwnedByThisDevice = true,
                 placeName = "Trotoar Jl. Jend. Sudirman Kav. 24",
                 district = "Kec. Tanah Abang",
-                address = "Jl. Jend. Sudirman, Kec. Tanah Abang, Jakarta Pusat",
-                latitude = -6.2088,
-                longitude = 106.8219,
+                address = "Jl. Jend. Sudirman Kav. 24, Kec. Setiabudi, Jakarta Selatan",
+                latitude = -6.2146,
+                longitude = 106.8198,
                 spaceCategory = SpaceCategory.PUBLIC_SPACE.key,
                 barrierType = "Trotoar Amblas & Guiding Block Terputus",
                 severity = SeverityLevel.CRITICAL.key,
@@ -75,9 +78,9 @@ class ReportRepository(
                 isOwnedByThisDevice = true,
                 placeName = "Halte Cikini",
                 district = "Kec. Menteng",
-                address = "Jl. Cikini Raya, Kec. Menteng, Jakarta Pusat",
-                latitude = -6.1972,
-                longitude = 106.8414,
+                address = "Jl. Pegangsaan Timur, Kec. Menteng, Jakarta Pusat",
+                latitude = -6.1985,
+                longitude = 106.8413,
                 spaceCategory = SpaceCategory.TRANSIT.key,
                 barrierType = "Halte Tanpa Ramp Kursi Roda",
                 severity = SeverityLevel.MODERATE.key,
@@ -99,9 +102,9 @@ class ReportRepository(
                 isOwnedByThisDevice = true,
                 placeName = "Gg. Kelinci Pasar Baru",
                 district = "Kec. Sawah Besar",
-                address = "Gg. Kelinci, Kec. Sawah Besar, Jakarta Pusat",
-                latitude = -6.1654,
-                longitude = 106.8342,
+                address = "Gg. Kelinci Raya, Pasar Baru, Kec. Sawah Besar, Jakarta Pusat",
+                latitude = -6.1631,
+                longitude = 106.8354,
                 spaceCategory = SpaceCategory.RESIDENTIAL.key,
                 barrierType = "Penutup Selokan Pasar Baru Diperbaiki",
                 severity = SeverityLevel.MILD.key,
@@ -123,9 +126,9 @@ class ReportRepository(
                 isOwnedByThisDevice = false,
                 placeName = "Puskesmas Kecamatan Gambir",
                 district = "Kec. Gambir",
-                address = "Jl. Tanah Abang I, Kec. Gambir, Jakarta Pusat",
-                latitude = -6.1765,
-                longitude = 106.8195,
+                address = "Jl. Tanah Abang I No. 10, Kec. Gambir, Jakarta Pusat",
+                latitude = -6.1708,
+                longitude = 106.8197,
                 spaceCategory = SpaceCategory.PUBLIC_SERVICE.key,
                 barrierType = "Pintu masuk gedung tanpa ramp kursi roda",
                 severity = SeverityLevel.SEVERE.key,
@@ -142,6 +145,23 @@ class ReportRepository(
             )
         )
         reportDao.insertAll(initialReports)
+    }
+
+    private suspend fun reconcileSeededCoordinates() {
+        val updates = listOf(
+            Triple("rep-0142", -6.2146 to 106.8198, "Jl. Jend. Sudirman Kav. 24, Kec. Setiabudi, Jakarta Selatan"),
+            Triple("rep-0139", -6.1985 to 106.8413, "Jl. Pegangsaan Timur, Kec. Menteng, Jakarta Pusat"),
+            Triple("rep-0131", -6.1631 to 106.8354, "Gg. Kelinci Raya, Pasar Baru, Kec. Sawah Besar, Jakarta Pusat"),
+            Triple("rep-0128", -6.1708 to 106.8197, "Jl. Tanah Abang I No. 10, Kec. Gambir, Jakarta Pusat")
+        )
+        for ((id, coords, addr) in updates) {
+            val existing = reportDao.getReportById(id) ?: continue
+            if (kotlin.math.abs(existing.latitude - coords.first) > 0.0002 ||
+                kotlin.math.abs(existing.longitude - coords.second) > 0.0002
+            ) {
+                reportDao.updateCoordinates(id, coords.first, coords.second, addr)
+            }
+        }
     }
 
     suspend fun checkServerHealth(baseUrl: String): Boolean {
