@@ -22,6 +22,8 @@ import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.AdminPanelSettings
 import androidx.compose.material.icons.filled.Campaign
 import androidx.compose.material.icons.filled.CheckCircle
+import androidx.compose.material.icons.filled.CloudDone
+import androidx.compose.material.icons.filled.CloudQueue
 import androidx.compose.material.icons.filled.DirectionsBus
 import androidx.compose.material.icons.filled.Domain
 import androidx.compose.material.icons.filled.Error
@@ -65,6 +67,8 @@ fun CivicTopAppBar(
     title: String,
     isOnline: Boolean,
     onToggleOnline: () -> Unit,
+    isServerConnected: Boolean = false,
+    onServerClick: (() -> Unit)? = null,
     isAdminMode: Boolean = false,
     onAdminClick: (() -> Unit)? = null,
     onBackClick: (() -> Unit)? = null
@@ -130,7 +134,7 @@ fun CivicTopAppBar(
 
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    horizontalArrangement = Arrangement.spacedBy(6.dp)
                 ) {
                     val pillBg = if (isOnline) civic.severityMildBg else civic.severityCriticalBg
                     val pillText = if (isOnline) civic.severityMildText else civic.severityCriticalText
@@ -147,9 +151,9 @@ fun CivicTopAppBar(
                             .testTag("network_status_toggle")
                     ) {
                         Row(
-                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
+                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 6.dp),
                             verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(6.dp)
+                            horizontalArrangement = Arrangement.spacedBy(5.dp)
                         ) {
                             Box(
                                 modifier = Modifier
@@ -161,6 +165,28 @@ fun CivicTopAppBar(
                                 text = if (isOnline) "Online" else "Offline",
                                 style = MaterialTheme.typography.labelSmall,
                                 color = pillText
+                            )
+                        }
+                    }
+
+                    if (onServerClick != null) {
+                        IconButton(
+                            onClick = onServerClick,
+                            modifier = Modifier
+                                .size(40.dp)
+                                .minimumInteractiveComponentSize()
+                                .border(
+                                    width = 1.dp,
+                                    color = MaterialTheme.colorScheme.outlineVariant,
+                                    shape = RoundedCornerShape(8.dp)
+                                )
+                                .testTag("server_config_button")
+                        ) {
+                            Icon(
+                                imageVector = if (isServerConnected) Icons.Default.CloudDone else Icons.Default.CloudQueue,
+                                contentDescription = "Konfigurasi Server MongoDB API",
+                                tint = if (isServerConnected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+                                modifier = Modifier.size(20.dp)
                             )
                         }
                     }
@@ -256,12 +282,35 @@ fun ReportThumbnail(
     isResolvedFallback: Boolean,
     modifier: Modifier = Modifier
 ) {
-    val context = LocalContext.current
     val drawableRes = resolveDrawableRes(photoPath)
+    val base64Bytes = if (photoPath?.startsWith("data:image/") == true) {
+        com.example.util.ImageUtils.decodeDataUrlBytes(photoPath)
+    } else null
+
     when {
         drawableRes != null -> {
             AsyncImage(
                 model = drawableRes,
+                contentDescription = contentDescription,
+                contentScale = ContentScale.Crop,
+                modifier = modifier
+                    .clip(RoundedCornerShape(6.dp))
+                    .border(1.dp, MaterialTheme.colorScheme.outlineVariant, RoundedCornerShape(6.dp))
+            )
+        }
+        base64Bytes != null -> {
+            AsyncImage(
+                model = base64Bytes,
+                contentDescription = contentDescription,
+                contentScale = ContentScale.Crop,
+                modifier = modifier
+                    .clip(RoundedCornerShape(6.dp))
+                    .border(1.dp, MaterialTheme.colorScheme.outlineVariant, RoundedCornerShape(6.dp))
+            )
+        }
+        !photoPath.isNullOrBlank() && photoPath.startsWith("https://") -> {
+            AsyncImage(
+                model = photoPath,
                 contentDescription = contentDescription,
                 contentScale = ContentScale.Crop,
                 modifier = modifier

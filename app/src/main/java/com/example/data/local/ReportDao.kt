@@ -29,6 +29,12 @@ interface ReportDao {
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun insert(report: ReportEntity)
 
+    @Query("SELECT * FROM reports WHERE isSynced = 0")
+    suspend fun getUnsyncedReports(): List<ReportEntity>
+
+    @Query("DELETE FROM reports WHERE id = :reportId")
+    suspend fun deleteById(reportId: String)
+
     @Query(
         """
         UPDATE reports 

@@ -6,12 +6,25 @@ import com.example.data.local.UserPreferencesRepository
 import com.example.data.model.ReportStatus
 import com.example.data.model.SeverityLevel
 import com.example.data.model.SpaceCategory
+import com.example.data.remote.AdminLoginRequest
+import com.example.data.remote.CreateReportRequest
+import com.example.data.remote.ReportDto
+import com.example.data.remote.RetrofitClient
+import com.example.data.remote.UpdateReportRequest
+import com.example.util.ImageUtils
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.first
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
+import java.util.TimeZone
 import java.util.UUID
 import kotlin.random.Random
+
+data class SyncOutcome(
+    val connected: Boolean,
+    val message: String
+)
 
 class ReportRepository(
     private val reportDao: ReportDao,
@@ -52,7 +65,8 @@ class ReportRepository(
                 adminNote = "",
                 assignedTeam = "",
                 createdAtMillis = now - 12 * minute,
-                updatedAtMillis = now - 12 * minute
+                updatedAtMillis = now - 12 * minute,
+                isSynced = true
             ),
             ReportEntity(
                 id = "rep-0139",
@@ -75,7 +89,8 @@ class ReportRepository(
                 adminNote = "Tim perbaikan ramp dijadwalkan pukul 09.00 WIB.",
                 assignedTeam = "Tim B",
                 createdAtMillis = now - 2 * hour,
-                updatedAtMillis = now - 45 * minute
+                updatedAtMillis = now - 45 * minute,
+                isSynced = true
             ),
             ReportEntity(
                 id = "rep-0131",
@@ -98,7 +113,8 @@ class ReportRepository(
                 adminNote = "Penutup grill baja terpasang permanen dan aman dilalui.",
                 assignedTeam = "Tim A",
                 createdAtMillis = now - day,
-                updatedAtMillis = now - 6 * hour
+                updatedAtMillis = now - 6 * hour,
+                isSynced = true
             ),
             ReportEntity(
                 id = "rep-0128",
@@ -121,10 +137,81 @@ class ReportRepository(
                 adminNote = "Terverifikasi oleh petugas lapangan, menunggu jadwal pemasangan ramp portabel.",
                 assignedTeam = "Tim C",
                 createdAtMillis = now - 2 * day,
-                updatedAtMillis = now - day
+                updatedAtMillis = now - day,
+                isSynced = true
             )
         )
         reportDao.insertAll(initialReports)
+    }
+
+    suspend fun checkServerHealth(baseUrl: String): Boolean {
+        val service = RetrofitClient.getService(baseUrl) ?: return false
+        return try {
+            val resp = service.checkHealth()
+            resp.isSuccessful && (resp.body()?.ok == true)
+        } catch (_: Exception) {
+            false
+        }
+    }
+
+    suspend fun syncWithServer(baseUrl: String): SyncOutcome {
+        val service = RetrofitClient.getService(baseUrl)
+            ?: return SyncOutcome(false, "URL server belum diatur — menggunakan cache lokal")
+
+        return try {
+            val health = service.checkHealth()
+            if (!health.isSuccessful || health.body()?.ok != true) {
+                return SyncOutcome(false, "Server MongoDB tidak merespons (${health.code()})")
+            }
+
+            val myDeviceUid = prefs.getOrCreateDeviceUid()
+
+            // Push any unsynced reports created offline on this device
+            val unsynced = reportDao.getUnsyncedReports()
+            for (local in unsynced) {
+                val photoDataUrl = ImageUtils.fileToBase64DataUrl(local.photoBeforePath)
+                val postResp = service.createReport(
+                    CreateReportRequest(
+                        ticketCode = local.ticketCode,
+                        deviceUid = local.deviceUid,
+                        placeName = local.placeName,
+                        district = local.district,
+                        address = local.address,
+                        latitude = local.latitude,
+                        longitude = local.longitude,
+                        spaceCategory = local.spaceCategory,
+                        barrierType = local.barrierType,
+                        severity = local.severity,
+                        affectedGroups = local.affectedGroups,
+                        description = local.description,
+                        photoBeforeUrl = photoDataUrl
+                    )
+                )
+                if (postResp.isSuccessful) {
+                    val created = postResp.body()
+                    if (created != null && !created.id.isNullOrBlank()) {
+                        reportDao.deleteById(local.id)
+                        reportDao.insert(created.toEntity(myDeviceUid))
+                    } else {
+                        reportDao.insert(local.copy(isSynced = true))
+                    }
+                }
+            }
+
+            // Pull latest reports from MongoDB
+            val listResp = service.getReports()
+            if (listResp.isSuccessful) {
+                val remoteList = listResp.body().orEmpty()
+                if (remoteList.isNotEmpty()) {
+                    reportDao.insertAll(remoteList.map { it.toEntity(myDeviceUid) })
+                }
+                SyncOutcome(true, "Tersinkronisasi dengan MongoDB (${remoteList.size} laporan)")
+            } else {
+                SyncOutcome(false, "Gagal mengambil data (${listResp.code()})")
+            }
+        } catch (e: Exception) {
+            SyncOutcome(false, "Koneksi ke server gagal: ${e.localizedMessage ?: "timeout"}")
+        }
     }
 
     suspend fun createReport(
@@ -138,7 +225,8 @@ class ReportRepository(
         severity: SeverityLevel,
         affectedGroups: List<String>,
         description: String,
-        photoBeforePath: String?
+        photoBeforePath: String?,
+        allowRemote: Boolean
     ): ReportEntity {
         val now = System.currentTimeMillis()
         val deviceUid = prefs.getOrCreateDeviceUid()
@@ -146,7 +234,7 @@ class ReportRepository(
         val randomNum = Random.nextInt(1000, 9999)
         val ticketCode = "SMK-$datePart-$randomNum"
 
-        val entity = ReportEntity(
+        var entity = ReportEntity(
             id = "rep-${UUID.randomUUID().toString().take(8)}",
             ticketCode = ticketCode,
             deviceUid = deviceUid,
@@ -167,10 +255,71 @@ class ReportRepository(
             adminNote = "",
             assignedTeam = "",
             createdAtMillis = now,
-            updatedAtMillis = now
+            updatedAtMillis = now,
+            isSynced = false
         )
+
+        if (allowRemote) {
+            val baseUrl = prefs.apiBaseUrl.first()
+            val service = RetrofitClient.getService(baseUrl)
+            if (service != null) {
+                try {
+                    val photoDataUrl = ImageUtils.fileToBase64DataUrl(photoBeforePath)
+                    val resp = service.createReport(
+                        CreateReportRequest(
+                            ticketCode = entity.ticketCode,
+                            deviceUid = entity.deviceUid,
+                            placeName = entity.placeName,
+                            district = entity.district,
+                            address = entity.address,
+                            latitude = entity.latitude,
+                            longitude = entity.longitude,
+                            spaceCategory = entity.spaceCategory,
+                            barrierType = entity.barrierType,
+                            severity = entity.severity,
+                            affectedGroups = affectedGroups,
+                            description = entity.description,
+                            photoBeforeUrl = photoDataUrl
+                        )
+                    )
+                    if (resp.isSuccessful) {
+                        val remote = resp.body()
+                        if (remote != null && !remote.id.isNullOrBlank()) {
+                            entity = remote.toEntity(deviceUid).copy(
+                                photoBeforePath = photoBeforePath ?: remote.photoBeforeUrl
+                            )
+                        } else {
+                            entity = entity.copy(isSynced = true)
+                        }
+                    }
+                } catch (_: Exception) {
+                    // Keep isSynced = false in Room for retry on next sync
+                }
+            }
+        }
+
         reportDao.insert(entity)
         return entity
+    }
+
+    suspend fun loginAdminOnServer(
+        baseUrl: String,
+        username: String,
+        password: String
+    ): Result<String> {
+        val service = RetrofitClient.getService(baseUrl)
+            ?: return Result.failure(IllegalStateException("URL server tidak valid"))
+        return try {
+            val resp = service.adminLogin(AdminLoginRequest(username = username, password = password))
+            val token = resp.body()?.token
+            if (resp.isSuccessful && !token.isNullOrBlank()) {
+                Result.success(token)
+            } else {
+                Result.failure(IllegalArgumentException("Login ditolak (${resp.code()})"))
+            }
+        } catch (e: Exception) {
+            Result.failure(e)
+        }
     }
 
     suspend fun updateAdminStatus(
@@ -178,7 +327,9 @@ class ReportRepository(
         newStatus: ReportStatus,
         adminNote: String,
         assignedTeam: String,
-        photoAfterPath: String? = null
+        photoAfterPath: String? = null,
+        adminToken: String? = null,
+        allowRemote: Boolean = false
     ) {
         reportDao.updateAdminProgress(
             reportId = reportId,
@@ -188,5 +339,70 @@ class ReportRepository(
             photoAfterPath = photoAfterPath,
             updatedAtMillis = System.currentTimeMillis()
         )
+
+        if (allowRemote && !adminToken.isNullOrBlank()) {
+            val baseUrl = prefs.apiBaseUrl.first()
+            val service = RetrofitClient.getService(baseUrl) ?: return
+            try {
+                val afterDataUrl = ImageUtils.fileToBase64DataUrl(photoAfterPath)
+                service.updateReport(
+                    bearerToken = "Bearer $adminToken",
+                    reportId = reportId,
+                    request = UpdateReportRequest(
+                        status = newStatus.key,
+                        adminNote = adminNote.trim(),
+                        assignedTeam = assignedTeam.trim(),
+                        photoAfterUrl = afterDataUrl
+                    )
+                )
+            } catch (_: Exception) {
+            }
+        }
+    }
+
+    private fun ReportDto.toEntity(myDeviceUid: String): ReportEntity {
+        return ReportEntity(
+            id = id ?: "rep-${ticketCode}",
+            ticketCode = ticketCode,
+            deviceUid = deviceUid,
+            isOwnedByThisDevice = deviceUid == myDeviceUid,
+            placeName = placeName,
+            district = district,
+            address = address,
+            latitude = latitude,
+            longitude = longitude,
+            spaceCategory = spaceCategory,
+            barrierType = barrierType,
+            severity = severity,
+            affectedGroupsCsv = affectedGroups.joinToString("|"),
+            description = description,
+            photoBeforePath = photoBeforeUrl,
+            photoAfterPath = photoAfterUrl,
+            status = status,
+            adminNote = adminNote,
+            assignedTeam = assignedTeam,
+            createdAtMillis = parseIsoTimestamp(createdAt),
+            updatedAtMillis = parseIsoTimestamp(updatedAt),
+            isSynced = true
+        )
+    }
+
+    private fun parseIsoTimestamp(iso: String?): Long {
+        if (iso.isNullOrBlank()) return System.currentTimeMillis()
+        val formats = listOf(
+            "yyyy-MM-dd'T'HH:mm:ss.SSS'Z'",
+            "yyyy-MM-dd'T'HH:mm:ss'Z'"
+        )
+        for (pattern in formats) {
+            try {
+                val sdf = SimpleDateFormat(pattern, Locale.US).apply {
+                    timeZone = TimeZone.getTimeZone("UTC")
+                }
+                val parsed = sdf.parse(iso)
+                if (parsed != null) return parsed.time
+            } catch (_: Exception) {
+            }
+        }
+        return System.currentTimeMillis()
     }
 }

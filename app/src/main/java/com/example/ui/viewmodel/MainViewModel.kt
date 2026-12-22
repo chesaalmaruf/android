@@ -7,12 +7,13 @@ import android.net.Network
 import android.net.NetworkCapabilities
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
+import com.example.BuildConfig
 import com.example.SuaraApplication
 import com.example.data.local.ReportEntity
 import com.example.data.model.ReportStatus
 import com.example.data.model.SeverityLevel
 import com.example.data.model.SpaceCategory
-import kotlinx.coroutines.delay
+import com.example.data.remote.RetrofitClient
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -37,6 +38,9 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     private val _systemOnline = MutableStateFlow(checkNetworkConnected(application))
     private val _simulatedOffline = prefs.isSimulatedOffline
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), false)
+
+    val apiBaseUrl: StateFlow<String> = prefs.apiBaseUrl
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), BuildConfig.API_BASE_URL)
 
     val isOnline: StateFlow<Boolean> = combine(_systemOnline, _simulatedOffline) { sys, simOffline ->
         sys && !simOffline
@@ -77,8 +81,13 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     private val _isSyncing = MutableStateFlow(false)
     val isSyncing: StateFlow<Boolean> = _isSyncing.asStateFlow()
 
+    private val _isServerConnected = MutableStateFlow(false)
+    val isServerConnected: StateFlow<Boolean> = _isServerConnected.asStateFlow()
+
     private val _isAdminAuthenticated = MutableStateFlow(false)
     val isAdminAuthenticated: StateFlow<Boolean> = _isAdminAuthenticated.asStateFlow()
+
+    private var adminBearerToken: String? = null
 
     private val _statusBannerMessage = MutableStateFlow<String?>(null)
     val statusBannerMessage: StateFlow<String?> = _statusBannerMessage.asStateFlow()
@@ -88,6 +97,14 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     init {
         viewModelScope.launch {
             repository.ensureSeeded()
+            val url = apiBaseUrl.value
+            if (url.isNotBlank() && isOnline.value) {
+                val ok = repository.checkServerHealth(url)
+                _isServerConnected.value = ok
+                if (ok) {
+                    repository.syncWithServer(url)
+                }
+            }
         }
         registerNetworkMonitor(application)
     }
@@ -136,7 +153,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             _statusBannerMessage.value = if (nextOffline) {
                 "Mode Offline aktif — menggunakan cache lokal perangkat"
             } else {
-                "Kembali Online — data tersinkronisasi"
+                "Kembali Online"
             }
         }
     }
@@ -156,14 +173,43 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
 
     fun syncReports() {
         viewModelScope.launch {
-            _isSyncing.value = true
-            delay(500)
-            _isSyncing.value = false
-            _statusBannerMessage.value = if (isOnline.value) {
-                "Status tiket perangkat telah disinkronkan"
-            } else {
-                "Mode Offline: menampilkan cache tiket terakhir"
+            if (!isOnline.value) {
+                _statusBannerMessage.value = "Mode Offline: menampilkan cache tiket terakhir"
+                return@launch
             }
+            _isSyncing.value = true
+            val url = apiBaseUrl.value
+            if (url.isBlank()) {
+                _isServerConnected.value = false
+                _isSyncing.value = false
+                _statusBannerMessage.value = "Server API belum dikonfigurasi — data tersimpan lokal"
+                return@launch
+            }
+            val outcome = repository.syncWithServer(url)
+            _isServerConnected.value = outcome.connected
+            _isSyncing.value = false
+            _statusBannerMessage.value = outcome.message
+        }
+    }
+
+    suspend fun saveAndTestServerUrl(rawUrl: String): Pair<Boolean, String> {
+        val trimmed = rawUrl.trim()
+        if (trimmed.isEmpty()) {
+            prefs.setApiBaseUrl("")
+            _isServerConnected.value = false
+            return true to "Kembali ke mode lokal (Room)"
+        }
+        val normalized = RetrofitClient.normalizeAndValidateBaseUrl(trimmed)
+            ?: return false to "Gunakan URL https:// yang valid (atau http://10.0.2.2 untuk emulator lokal)"
+
+        prefs.setApiBaseUrl(normalized)
+        val healthy = repository.checkServerHealth(normalized)
+        _isServerConnected.value = healthy
+        return if (healthy) {
+            val sync = repository.syncWithServer(normalized)
+            true to sync.message
+        } else {
+            false to "URL disimpan, namun /api/health belum merespons"
         }
     }
 
@@ -175,15 +221,35 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         _statusBannerMessage.value = null
     }
 
-    fun loginAdmin(username: String, password: String): Boolean {
-        val valid = username.trim().equals("admin", ignoreCase = true) && password == "admin123"
-        if (valid) {
-            _isAdminAuthenticated.value = true
+    suspend fun loginAdmin(username: String, password: String): String? {
+        val url = apiBaseUrl.value
+        val hasServer = url.isNotBlank() && isOnline.value
+        if (hasServer && RetrofitClient.normalizeAndValidateBaseUrl(url) != null) {
+            val res = repository.loginAdminOnServer(url, username, password)
+            return res.fold(
+                onSuccess = { token ->
+                    adminBearerToken = token
+                    _isAdminAuthenticated.value = true
+                    null
+                },
+                onFailure = { err ->
+                    "Login server gagal: ${err.message ?: "periksa kata sandi"}"
+                }
+            )
         }
-        return valid
+
+        val validDemo = username.trim().equals("admin", ignoreCase = true) && password == "admin123"
+        return if (validDemo) {
+            adminBearerToken = null
+            _isAdminAuthenticated.value = true
+            null
+        } else {
+            "Kredensial lokal tidak cocok. Gunakan admin / admin123."
+        }
     }
 
     fun logoutAdmin() {
+        adminBearerToken = null
         _isAdminAuthenticated.value = false
     }
 
@@ -211,7 +277,8 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             severity = severity,
             affectedGroups = affectedGroups,
             description = description,
-            photoBeforePath = photoBeforePath
+            photoBeforePath = photoBeforePath,
+            allowRemote = isOnline.value
         )
     }
 
@@ -228,7 +295,9 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                 newStatus = newStatus,
                 adminNote = adminNote,
                 assignedTeam = assignedTeam,
-                photoAfterPath = photoAfterPath
+                photoAfterPath = photoAfterPath,
+                adminToken = adminBearerToken,
+                allowRemote = isOnline.value && apiBaseUrl.value.isNotBlank()
             )
             _statusBannerMessage.value = "Status laporan diperbarui menjadi ${newStatus.label}"
         }

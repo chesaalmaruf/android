@@ -4,9 +4,12 @@ import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.windowInsetsPadding
@@ -23,12 +26,16 @@ import androidx.compose.material.icons.outlined.AssignmentTurnedIn
 import androidx.compose.material.icons.outlined.Home
 import androidx.compose.material.icons.outlined.Inbox
 import androidx.compose.material.icons.outlined.Map
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Button
 import androidx.compose.material3.ExtendedFloatingActionButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.NavigationBarItemDefaults
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
@@ -38,6 +45,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
@@ -63,6 +71,7 @@ import com.example.ui.screens.LacakLaporanScreen
 import com.example.ui.screens.ReportDetailScreen
 import com.example.ui.theme.SuaraMasyarakatTheme
 import com.example.ui.viewmodel.MainViewModel
+import kotlinx.coroutines.launch
 import kotlinx.serialization.Serializable
 
 @Serializable
@@ -99,6 +108,8 @@ class MainActivity : ComponentActivity() {
 fun SuaraApp(viewModel: MainViewModel = viewModel()) {
     val isFirstLaunch by viewModel.isFirstLaunch.collectAsStateWithLifecycle()
     val isOnline by viewModel.isOnline.collectAsStateWithLifecycle()
+    val apiBaseUrl by viewModel.apiBaseUrl.collectAsStateWithLifecycle()
+    val isServerConnected by viewModel.isServerConnected.collectAsStateWithLifecycle()
     val allReports by viewModel.allReports.collectAsStateWithLifecycle()
     val myDeviceReports by viewModel.myDeviceReports.collectAsStateWithLifecycle()
     val stats by viewModel.stats.collectAsStateWithLifecycle()
@@ -117,6 +128,7 @@ fun SuaraApp(viewModel: MainViewModel = viewModel()) {
     val navController = rememberNavController()
     val snackbarHostState = remember { SnackbarHostState() }
     var showAdminLoginDialog by remember { mutableStateOf(false) }
+    var showServerDialog by remember { mutableStateOf(false) }
     var activeAdminTab by remember { mutableStateOf(AdminTab.INBOX) }
 
     LaunchedEffect(bannerMessage) {
@@ -156,6 +168,10 @@ fun SuaraApp(viewModel: MainViewModel = viewModel()) {
                         },
                         isOnline = isOnline,
                         onToggleOnline = { viewModel.toggleNetworkSimulation() },
+                        isServerConnected = isServerConnected,
+                        onServerClick = if (isDetail) null else {
+                            { showServerDialog = true }
+                        },
                         isAdminMode = isAdminScreen,
                         onAdminClick = if (isDetail) {
                             null
@@ -459,18 +475,109 @@ fun SuaraApp(viewModel: MainViewModel = viewModel()) {
 
     if (showAdminLoginDialog) {
         AdminLoginDialog(
+            hasRemoteServer = apiBaseUrl.isNotBlank() && isOnline,
             onDismiss = { showAdminLoginDialog = false },
             onLogin = { user, pass ->
-                val ok = viewModel.loginAdmin(user, pass)
-                if (ok) {
+                val err = viewModel.loginAdmin(user, pass)
+                if (err == null) {
                     showAdminLoginDialog = false
                     activeAdminTab = AdminTab.INBOX
                     navController.navigate(AdminRoute) {
                         launchSingleTop = true
                     }
                 }
-                ok
+                err
             }
         )
     }
+
+    if (showServerDialog) {
+        ServerConfigDialog(
+            currentUrl = apiBaseUrl,
+            isServerConnected = isServerConnected,
+            onDismiss = { showServerDialog = false },
+            onSaveAndTest = { url -> viewModel.saveAndTestServerUrl(url) }
+        )
+    }
+}
+
+@Composable
+private fun ServerConfigDialog(
+    currentUrl: String,
+    isServerConnected: Boolean,
+    onDismiss: () -> Unit,
+    onSaveAndTest: suspend (String) -> Pair<Boolean, String>
+) {
+    val scope = rememberCoroutineScope()
+    var urlInput by remember(currentUrl) { mutableStateOf(currentUrl) }
+    var feedback by remember { mutableStateOf<String?>(null) }
+    var isTesting by remember { mutableStateOf(false) }
+
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = {
+            Text(
+                text = "Koneksi REST API MongoDB",
+                style = MaterialTheme.typography.headlineMedium
+            )
+        },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Text(
+                    text = if (isServerConnected) {
+                        "Status: Terhubung ke server MongoDB Atlas."
+                    } else {
+                        "Status: Mode Lokal (Room). Masukkan URL HTTPS server backend Anda (dari folder backend/) untuk sinkronisasi ke MongoDB Atlas."
+                    },
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+                OutlinedTextField(
+                    value = urlInput,
+                    onValueChange = {
+                        urlInput = it
+                        feedback = null
+                    },
+                    label = { Text("URL Base REST API") },
+                    placeholder = { Text("https://nama-server-anda.onrender.com") },
+                    singleLine = true,
+                    enabled = !isTesting,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .testTag("server_url_input")
+                )
+                if (feedback != null) {
+                    Text(
+                        text = feedback!!,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.primary
+                    )
+                }
+            }
+        },
+        confirmButton = {
+            Button(
+                enabled = !isTesting,
+                onClick = {
+                    scope.launch {
+                        isTesting = true
+                        val (ok, msg) = onSaveAndTest(urlInput)
+                        feedback = msg
+                        isTesting = false
+                        if (ok && urlInput.isNotBlank()) {
+                            onDismiss()
+                        }
+                    }
+                },
+                modifier = Modifier.testTag("server_url_save_test")
+            ) {
+                Text(if (isTesting) "Menguji..." else "Simpan & Uji")
+            }
+        },
+        dismissButton = {
+            OutlinedButton(onClick = onDismiss) {
+                Text("Tutup")
+            }
+        }
+    )
 }

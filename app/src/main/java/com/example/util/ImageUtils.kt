@@ -4,6 +4,7 @@ import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.net.Uri
+import android.util.Base64
 import androidx.core.content.FileProvider
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -53,4 +54,29 @@ object ImageUtils {
                 null
             }
         }
+
+    suspend fun fileToBase64DataUrl(path: String?): String? = withContext(Dispatchers.IO) {
+        if (path.isNullOrBlank()) return@withContext null
+        if (path.startsWith("data:image/") || path.startsWith("https://")) return@withContext path
+        if (path.startsWith("drawable:")) return@withContext null
+        val file = File(path)
+        if (!file.exists() || !file.isFile) return@withContext null
+        try {
+            val bytes = file.readBytes()
+            val encoded = Base64.encodeToString(bytes, Base64.NO_WRAP)
+            "data:image/jpeg;base64,$encoded"
+        } catch (_: Exception) {
+            null
+        }
+    }
+
+    fun decodeDataUrlBytes(dataUrl: String): ByteArray? {
+        val commaIdx = dataUrl.indexOf(',')
+        if (commaIdx == -1 || commaIdx + 1 >= dataUrl.length) return null
+        return try {
+            Base64.decode(dataUrl.substring(commaIdx + 1), Base64.DEFAULT)
+        } catch (_: Exception) {
+            null
+        }
+    }
 }

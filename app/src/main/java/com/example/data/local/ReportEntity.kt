@@ -28,7 +28,8 @@ data class ReportEntity(
     val adminNote: String,
     val assignedTeam: String,
     val createdAtMillis: Long,
-    val updatedAtMillis: Long
+    val updatedAtMillis: Long,
+    val isSynced: Boolean = false
 ) {
     val categoryEnum: SpaceCategory
         get() = SpaceCategory.fromKey(spaceCategory)

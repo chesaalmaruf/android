@@ -579,12 +579,15 @@ private fun SeverityFilterChip(
 
 @Composable
 fun AdminLoginDialog(
+    hasRemoteServer: Boolean,
     onDismiss: () -> Unit,
-    onLogin: (String, String) -> Boolean
+    onLogin: suspend (String, String) -> String?
 ) {
+    val scope = rememberCoroutineScope()
     var username by remember { mutableStateOf("") }
     var password by remember { mutableStateOf("") }
     var errorText by remember { mutableStateOf<String?>(null) }
+    var isLoading by remember { mutableStateOf(false) }
 
     AlertDialog(
         onDismissRequest = onDismiss,
@@ -597,7 +600,11 @@ fun AdminLoginDialog(
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 Text(
-                    text = "Masukkan kredensial pengelola untuk memverifikasi laporan warga (demo: admin / admin123).",
+                    text = if (hasRemoteServer) {
+                        "Autentikasi pengelola ke server MongoDB REST API (username: admin)."
+                    } else {
+                        "Masukkan kredensial pengelola lokal untuk memverifikasi laporan (demo: admin / admin123)."
+                    },
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
@@ -609,6 +616,7 @@ fun AdminLoginDialog(
                     },
                     label = { Text("Nama Pengguna") },
                     singleLine = true,
+                    enabled = !isLoading,
                     modifier = Modifier
                         .fillMaxWidth()
                         .testTag("admin_username_input")
@@ -621,6 +629,7 @@ fun AdminLoginDialog(
                     },
                     label = { Text("Kata Sandi") },
                     singleLine = true,
+                    enabled = !isLoading,
                     visualTransformation = PasswordVisualTransformation(),
                     modifier = Modifier
                         .fillMaxWidth()
@@ -637,26 +646,31 @@ fun AdminLoginDialog(
         },
         confirmButton = {
             Button(
+                enabled = !isLoading,
                 onClick = {
-                    if (!onLogin(username, password)) {
-                        errorText = "Kredensial tidak cocok. Gunakan admin / admin123."
+                    scope.launch {
+                        isLoading = true
+                        errorText = onLogin(username, password)
+                        isLoading = false
                     }
                 },
                 modifier = Modifier.testTag("admin_login_submit")
             ) {
-                Text("Masuk")
+                Text(if (isLoading) "Memeriksa..." else "Masuk")
             }
         },
         dismissButton = {
             Row {
-                TextButton(
-                    onClick = {
-                        username = "admin"
-                        password = "admin123"
-                        errorText = null
+                if (!hasRemoteServer) {
+                    TextButton(
+                        onClick = {
+                            username = "admin"
+                            password = "admin123"
+                            errorText = null
+                        }
+                    ) {
+                        Text("Isi Demo")
                     }
-                ) {
-                    Text("Isi Demo")
                 }
                 OutlinedButton(onClick = onDismiss) {
                     Text("Batal")
