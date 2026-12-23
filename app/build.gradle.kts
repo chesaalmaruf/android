@@ -70,7 +70,7 @@ dependencies {
     implementation(libs.androidx.room.ktx)
     ksp(libs.androidx.room.compiler)
     implementation(libs.coil.compose)
-    implementation(libs.osmdroid.android)
+    // implementation(libs.osmdroid.android) // Replaced by Leaflet.js WebView map
     implementation(libs.play.services.location)
     implementation(libs.androidx.datastore.preferences)
     implementation(libs.retrofit)

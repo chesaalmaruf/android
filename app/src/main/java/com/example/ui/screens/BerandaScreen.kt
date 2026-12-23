@@ -65,12 +65,13 @@ import androidx.compose.runtime.mutableIntStateOf
 import com.example.data.local.ReportEntity
 import com.example.data.model.SeverityLevel
 import com.example.data.model.SpaceCategory
-import com.example.ui.components.OsmReportsMap
+import com.example.ui.components.LeafletReportsMap
 import com.example.ui.components.ReportPreviewCard
 import com.example.ui.components.StatSummaryCard
 import com.example.ui.components.categoryIcon
 import com.example.ui.theme.LocalCivicColors
 import com.example.ui.viewmodel.ReportStats
+import com.example.util.LocationFetchResult
 import com.example.util.LocationHelper
 import kotlinx.coroutines.launch
 
@@ -94,7 +95,13 @@ fun BerandaScreen(
 
     var mapCenterLat by remember { mutableDoubleStateOf(-6.1889) }
     var mapCenterLon by remember { mutableDoubleStateOf(106.8305) }
+    var mapZoomLevel by remember { mutableDoubleStateOf(12.6) }
+    var userLat by remember { mutableStateOf<Double?>(null) }
+    var userLon by remember { mutableStateOf<Double?>(null) }
+    var userAccuracyMeters by remember { mutableStateOf<Float?>(null) }
     var recenterToken by remember { mutableIntStateOf(0) }
+    var isLocating by remember { mutableStateOf(false) }
+    var showLocationOffDialog by remember { mutableStateOf(false) }
     var showFullMapDialog by remember { mutableStateOf(false) }
 
     val filteredReports = remember(reports, severityFilter, categoryFilter) {
@@ -106,15 +113,42 @@ fun BerandaScreen(
     }
 
     val centerOnGps: () -> Unit = {
-        scope.launch {
-            val coords = LocationHelper.getCurrentLocation(context)
-            if (coords != null) {
-                mapCenterLat = coords.first
-                mapCenterLon = coords.second
-                recenterToken++
-                onShowMessage("Peta dipusatkan ke lokasi GPS Anda")
-            } else {
-                onShowMessage("GPS belum tersedia, menampilkan pusat kota")
+        if (!isLocating) {
+            scope.launch {
+                isLocating = true
+                when (val result = LocationHelper.getCurrentLocationDetailed(context)) {
+                    is LocationFetchResult.Success -> {
+                        userLat = result.latitude
+                        userLon = result.longitude
+                        userAccuracyMeters = result.accuracyMeters
+                        mapCenterLat = result.latitude
+                        mapCenterLon = result.longitude
+                        mapZoomLevel = 15.5
+                        recenterToken++
+                        val accText = if (result.accuracyMeters > 0f) {
+                            " (±${result.accuracyMeters.toInt()} m)"
+                        } else ""
+                        val message = when {
+                            !LocationHelper.isLikelyIndonesia(result.latitude, result.longitude) ->
+                                "GPS terdeteksi di luar Indonesia$accText — periksa pengaturan GPS perangkat/emulator"
+                            result.isStale ->
+                                "Menampilkan lokasi terakhir yang tersimpan$accText"
+                            else ->
+                                "Peta dipusatkan ke lokasi Anda$accText"
+                        }
+                        onShowMessage(message)
+                    }
+                    LocationFetchResult.LocationDisabled -> {
+                        showLocationOffDialog = true
+                    }
+                    LocationFetchResult.PermissionMissing -> {
+                        onShowMessage("Izin lokasi belum diberikan")
+                    }
+                    is LocationFetchResult.Unavailable -> {
+                        onShowMessage(result.reason)
+                    }
+                }
+                isLocating = false
             }
         }
     }
@@ -169,17 +203,22 @@ fun BerandaScreen(
                     .clipToBounds()
                     .background(MaterialTheme.colorScheme.surfaceContainerLow)
             ) {
-                OsmReportsMap(
-                    reports = filteredReports,
-                    centerLat = mapCenterLat,
-                    centerLon = mapCenterLon,
-                    zoomLevel = 12.6,
-                    isSatellite = isSatelliteMap,
-                    recenterToken = recenterToken,
-                    fitReportsBounds = true,
-                    onMarkerClick = { report -> onReportClick(report.id) },
-                    modifier = Modifier.fillMaxSize()
-                )
+                if (!showFullMapDialog) {
+                    LeafletReportsMap(
+                        reports = filteredReports,
+                        centerLat = mapCenterLat,
+                        centerLon = mapCenterLon,
+                        zoomLevel = mapZoomLevel,
+                        isSatellite = isSatelliteMap,
+                        recenterToken = recenterToken,
+                        fitReportsBounds = (userLat == null || userLon == null),
+                        userLat = userLat,
+                        userLon = userLon,
+                        userAccuracyMeters = userAccuracyMeters,
+                        onMarkerClick = { report -> onReportClick(report.id) },
+                        modifier = Modifier.fillMaxSize()
+                    )
+                }
 
                 // Top Floating Severity Filter Chips
                 Row(
@@ -487,14 +526,17 @@ fun BerandaScreen(
                 color = MaterialTheme.colorScheme.surface
             ) {
                 Box(modifier = Modifier.fillMaxSize()) {
-                    OsmReportsMap(
+                    LeafletReportsMap(
                         reports = filteredReports,
                         centerLat = mapCenterLat,
                         centerLon = mapCenterLon,
-                        zoomLevel = 13.0,
+                        zoomLevel = mapZoomLevel,
                         isSatellite = isSatelliteMap,
                         recenterToken = recenterToken,
-                        fitReportsBounds = true,
+                        fitReportsBounds = (userLat == null || userLon == null),
+                        userLat = userLat,
+                        userLon = userLon,
+                        userAccuracyMeters = userAccuracyMeters,
                         onMarkerClick = { report ->
                             showFullMapDialog = false
                             onReportClick(report.id)
@@ -595,6 +637,29 @@ fun BerandaScreen(
                 }
             }
         }
+    }
+
+    if (showLocationOffDialog) {
+        AlertDialog(
+            onDismissRequest = { showLocationOffDialog = false },
+            title = { Text("Aktifkan Lokasi (GPS)") },
+            text = {
+                Text("Layanan lokasi di perangkat Anda sedang mati. Nyalakan GPS agar aplikasi bisa melacak posisi Anda saat ini.")
+            },
+            confirmButton = {
+                Button(onClick = {
+                    showLocationOffDialog = false
+                    LocationHelper.openLocationSettings(context)
+                }) {
+                    Text("Buka Pengaturan")
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { showLocationOffDialog = false }) {
+                    Text("Nanti")
+                }
+            }
+        )
     }
 }
 

@@ -81,10 +81,11 @@ import com.example.data.local.ReportEntity
 import com.example.data.model.AffectedGroups
 import com.example.data.model.SeverityLevel
 import com.example.data.model.SpaceCategory
-import com.example.ui.components.OsmReportsMap
+import com.example.ui.components.LeafletReportsMap
 import com.example.ui.components.ReportThumbnail
 import com.example.ui.theme.MonoTicketStyle
 import com.example.util.ImageUtils
+import com.example.util.LocationFetchResult
 import com.example.util.LocationHelper
 import com.example.util.TimeFormatter
 import kotlinx.coroutines.launch
@@ -117,6 +118,7 @@ fun BuatLaporanScreen(
     var district by remember { mutableStateOf("") }
     var address by remember { mutableStateOf("") }
     var showMapPicker by remember { mutableStateOf(false) }
+    var showLocationOffDialog by remember { mutableStateOf(false) }
     var isDetectingGps by remember { mutableStateOf(false) }
 
     var selectedCategory by remember { mutableStateOf(SpaceCategory.PUBLIC_SPACE) }
@@ -139,21 +141,42 @@ fun BuatLaporanScreen(
     var createdTicket by remember { mutableStateOf<ReportEntity?>(null) }
 
     val detectGpsAction: () -> Unit = {
-        scope.launch {
-            isDetectingGps = true
-            val coords = LocationHelper.getCurrentLocation(context)
-            if (coords != null) {
-                latitude = coords.first
-                longitude = coords.second
-                val geo = LocationHelper.reverseGeocode(context, latitude, longitude)
-                if (!geo.isFallback || placeName.isBlank()) placeName = geo.placeName
-                if (!geo.isFallback || district.isBlank()) district = geo.district
-                address = geo.address
-                onShowMessage("Lokasi GPS berhasil diperbarui")
-            } else {
-                onShowMessage("Tidak dapat membaca GPS. Anda dapat memilih titik di peta.")
+        if (!isDetectingGps) {
+            scope.launch {
+                isDetectingGps = true
+                when (val result = LocationHelper.getCurrentLocationDetailed(context)) {
+                    is LocationFetchResult.Success -> {
+                        latitude = result.latitude
+                        longitude = result.longitude
+                        val geo = LocationHelper.reverseGeocode(context, latitude, longitude)
+                        if (!geo.isFallback || placeName.isBlank()) placeName = geo.placeName
+                        if (!geo.isFallback || district.isBlank()) district = geo.district
+                        address = geo.address
+                        val accText = if (result.accuracyMeters > 0f) {
+                            " (±${result.accuracyMeters.toInt()} m)"
+                        } else ""
+                        val message = when {
+                            !LocationHelper.isLikelyIndonesia(result.latitude, result.longitude) ->
+                                "GPS terdeteksi di luar Indonesia$accText — periksa GPS perangkat/emulator atau pilih di peta"
+                            result.isStale ->
+                                "Lokasi terakhir tersimpan digunakan$accText"
+                            else ->
+                                "Lokasi GPS berhasil diperbarui$accText"
+                        }
+                        onShowMessage(message)
+                    }
+                    LocationFetchResult.LocationDisabled -> {
+                        showLocationOffDialog = true
+                    }
+                    LocationFetchResult.PermissionMissing -> {
+                        onShowMessage("Izin lokasi belum diberikan")
+                    }
+                    is LocationFetchResult.Unavailable -> {
+                        onShowMessage(result.reason)
+                    }
+                }
+                isDetectingGps = false
             }
-            isDetectingGps = false
         }
     }
 
@@ -268,15 +291,17 @@ fun BuatLaporanScreen(
                         .border(1.dp, MaterialTheme.colorScheme.outlineVariant, RoundedCornerShape(8.dp))
                         .clickable { showMapPicker = true }
                 ) {
-                    OsmReportsMap(
-                        reports = emptyList(),
-                        centerLat = latitude,
-                        centerLon = longitude,
-                        zoomLevel = 16.0,
-                        interactive = false,
-                        showAttribution = false,
-                        modifier = Modifier.fillMaxSize()
-                    )
+                    if (!showMapPicker) {
+                        LeafletReportsMap(
+                            reports = emptyList(),
+                            centerLat = latitude,
+                            centerLon = longitude,
+                            zoomLevel = 16.0,
+                            interactive = false,
+                            showAttribution = false,
+                            modifier = Modifier.fillMaxSize()
+                        )
+                    }
                     // Exact center target dot under pin tip
                     Box(
                         modifier = Modifier
@@ -773,18 +798,40 @@ fun BuatLaporanScreen(
         var pickerLon by remember { mutableDoubleStateOf(longitude) }
         var pickerSatellite by remember { mutableStateOf(false) }
         var pickerRecenterToken by remember { mutableIntStateOf(0) }
+        var pickerUserLat by remember { mutableStateOf<Double?>(null) }
+        var pickerUserLon by remember { mutableStateOf<Double?>(null) }
+        var pickerUserAcc by remember { mutableStateOf<Float?>(null) }
 
         val centerPickerOnGps: () -> Unit = {
             scope.launch {
-                val coords = LocationHelper.getCurrentLocation(context)
-                if (coords != null) {
-                    pickerTargetLat = coords.first
-                    pickerTargetLon = coords.second
-                    pickerLat = coords.first
-                    pickerLon = coords.second
-                    pickerRecenterToken++
-                } else {
-                    onShowMessage("GPS belum tersedia, geser peta secara manual.")
+                when (val result = LocationHelper.getCurrentLocationDetailed(context)) {
+                    is LocationFetchResult.Success -> {
+                        pickerUserLat = result.latitude
+                        pickerUserLon = result.longitude
+                        pickerUserAcc = result.accuracyMeters
+                        pickerTargetLat = result.latitude
+                        pickerTargetLon = result.longitude
+                        pickerLat = result.latitude
+                        pickerLon = result.longitude
+                        pickerRecenterToken++
+                        val accText = if (result.accuracyMeters > 0f) {
+                            " (±${result.accuracyMeters.toInt()} m)"
+                        } else ""
+                        if (!LocationHelper.isLikelyIndonesia(result.latitude, result.longitude)) {
+                            onShowMessage("GPS terdeteksi di luar Indonesia$accText — Anda dapat menggeser peta manual")
+                        } else {
+                            onShowMessage("Dipusatkan ke lokasi GPS Anda$accText")
+                        }
+                    }
+                    LocationFetchResult.LocationDisabled -> {
+                        showLocationOffDialog = true
+                    }
+                    LocationFetchResult.PermissionMissing -> {
+                        onShowMessage("Izin lokasi belum diberikan")
+                    }
+                    is LocationFetchResult.Unavailable -> {
+                        onShowMessage(result.reason)
+                    }
                 }
             }
         }
@@ -810,13 +857,16 @@ fun BuatLaporanScreen(
                 color = MaterialTheme.colorScheme.surface
             ) {
                 Box(modifier = Modifier.fillMaxSize()) {
-                    OsmReportsMap(
+                    LeafletReportsMap(
                         reports = emptyList(),
                         centerLat = pickerTargetLat,
                         centerLon = pickerTargetLon,
                         zoomLevel = 16.5,
                         isSatellite = pickerSatellite,
                         recenterToken = pickerRecenterToken,
+                        userLat = pickerUserLat,
+                        userLon = pickerUserLon,
+                        userAccuracyMeters = pickerUserAcc,
                         onCenterChanged = { lat, lon ->
                             pickerLat = lat
                             pickerLon = lon
@@ -1042,6 +1092,29 @@ fun BuatLaporanScreen(
                     }
                 ) {
                     Text("Tutup")
+                }
+            }
+        )
+    }
+
+    if (showLocationOffDialog) {
+        AlertDialog(
+            onDismissRequest = { showLocationOffDialog = false },
+            title = { Text("Aktifkan Lokasi (GPS)") },
+            text = {
+                Text("Layanan lokasi di perangkat Anda sedang mati. Nyalakan GPS agar aplikasi bisa mendeteksi posisi Anda saat ini.")
+            },
+            confirmButton = {
+                Button(onClick = {
+                    showLocationOffDialog = false
+                    LocationHelper.openLocationSettings(context)
+                }) {
+                    Text("Buka Pengaturan")
+                }
+            },
+            dismissButton = {
+                OutlinedButton(onClick = { showLocationOffDialog = false }) {
+                    Text("Nanti")
                 }
             }
         )

@@ -26,7 +26,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.unit.dp
 import com.example.data.local.ReportEntity
 import com.example.data.model.ReportStatus
-import com.example.ui.components.OsmReportsMap
+import com.example.ui.components.LeafletReportsMap
 import com.example.ui.components.ReportThumbnail
 import com.example.ui.components.SeverityBadge
 import com.example.ui.components.statusLabelColor
@@ -188,7 +188,7 @@ fun ReportDetailScreen(
                         .height(160.dp)
                         .clip(RoundedCornerShape(8.dp))
                 ) {
-                    OsmReportsMap(
+                    LeafletReportsMap(
                         reports = listOf(report),
                         centerLat = report.latitude,
                         centerLon = report.longitude,

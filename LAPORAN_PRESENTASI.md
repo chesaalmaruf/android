@@ -36,7 +36,7 @@ Aplikasi ini mengadopsi pola arsitektur **MVVM + Repository Pattern** yang memis
 │                        UI Layer (Compose)                      │
 │  MainActivity + 6 Screen (InformasiAwal, Beranda, BuatLaporan, │
 │  LacakLaporan, ReportDetail, AdminDashboard) + CivicComponents │
-│                    + OsmMapView (osmdroid)                     │
+│                + LeafletMapView (Leaflet.js WebView)           │
 └───────────────────────────────┬────────────────────────────────┘
                                 │ StateFlow / Event
 ┌───────────────────────────────▼────────────────────────────────┐
@@ -122,7 +122,7 @@ Navigasi dikelola secara *type-safe* menggunakan **Navigation Compose** dengan r
 **1. Entry Point & Aplikasi (2 file)**
 | File | Tanggung Jawab |
 | :--- | :--- |
-| `SuaraApplication.kt` | Kelas `Application` untuk inisialisasi database Room, DataStore, `ReportRepository`, serta konfigurasi cache & *User-Agent* `osmdroid`. |
+| `SuaraApplication.kt` | Kelas `Application` untuk inisialisasi database Room, DataStore, dan `ReportRepository`. |
 | `MainActivity.kt` | Activity utama Compose (`enableEdgeToEdge`), `NavHost` type-safe, top bar (termasuk tombol pengaturan server/ikon awan & toggle online/offline), bottom navigation bar, `ServerConfigDialog`, serta dialog login admin. |
 
 **2. Lapisan Data — Model, Lokal, Jarak Jauh, Repository (9 file)**
@@ -147,7 +147,7 @@ Navigasi dikelola secara *type-safe* menggunakan **Navigation Compose** dengan r
 | File | Tanggung Jawab |
 | :--- | :--- |
 | `ui/components/CivicComponents.kt` | Komponen UI pakai ulang: `ReportPreviewCard`, `StatSummaryCard`, `SeverityBadge`, `ReportThumbnail` (Coil), helper ikon kategori & warna status. |
-| `ui/components/OsmMapView.kt` | Wrapper Compose untuk `osmdroid` (`MapView`): layer OpenStreetMap standar (`tile.openstreetmap.org`) & Satelit (`Esri World Imagery`), pin *teardrop* berbasis warna keparahan, *auto-fit* area laporan setelah layout siap, gestur mulus di dalam `LazyColumn`, dan label atribusi. |
+| `ui/components/LeafletMapView.kt` | Wrapper Compose untuk **Leaflet.js 1.9.4** di dalam `WebView`: layer OpenStreetMap standar (dengan cadangan otomatis ke OSM Humanitarian & OpenTopoMap) serta Satelit (`Esri World Imagery`), pin SVG *teardrop* berbasis warna keparahan, *auto-fit* area laporan, bridge JavaScript–Kotlin aman, gestur mulus di dalam `LazyColumn`, dan label atribusi. |
 
 **5. Layar / Screens (6 file)**
 | File | Tanggung Jawab |
@@ -207,7 +207,7 @@ Navigasi dikelola secara *type-safe* menggunakan **Navigation Compose** dengan r
 | **Networking** | Retrofit 2 + Converter Gson | `2.11.0` | Komunikasi REST API JSON ke server Railway |
 | **HTTP Client** | OkHttp Logging Interceptor | `4.12.0` | Timeout, validasi URL, dan logging dasar HTTP |
 | **Gambar** | Coil Compose | `2.7.0` | Pemuatan dan tampilan foto bukti laporan dari lokal/URL |
-| **Peta** | osmdroid-android | `6.1.20` | Menampilkan peta interaktif OpenStreetMap & layer Satelit |
+| **Peta** | Leaflet.js (`WebView`) | `1.9.4` | Peta interaktif OpenStreetMap (cadangan HOT/OpenTopoMap) & layer Satelit Esri |
 | **Lokasi** | Google Play Services Location | `21.3.0` | Deteksi koordinat GPS akurasi tinggi (`FusedLocationProviderClient`) |
 | **Tipografi Lokal** | Work Sans, Manrope, Reddit Mono (`.ttf`) | Bundled | Konsistensi font tanpa ketergantungan jaringan |
 

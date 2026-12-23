@@ -60,7 +60,7 @@ import com.example.data.local.ReportEntity
 import com.example.data.model.ReportStatus
 import com.example.data.model.SeverityLevel
 import com.example.data.model.SpaceCategory
-import com.example.ui.components.OsmReportsMap
+import com.example.ui.components.LeafletReportsMap
 import com.example.ui.components.ReportThumbnail
 import com.example.ui.components.SeverityBadge
 import com.example.ui.components.StatSummaryCard
@@ -700,7 +700,7 @@ private fun AdminMapView(
     onReportClick: (String) -> Unit
 ) {
     Box(modifier = Modifier.fillMaxSize()) {
-        OsmReportsMap(
+        LeafletReportsMap(
             reports = reports,
             centerLat = -6.1889,
             centerLon = 106.8305,
