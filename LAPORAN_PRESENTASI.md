@@ -229,7 +229,122 @@ Navigasi dikelola secara *type-safe* menggunakan **Navigation Compose** dengan r
 
 ---
 
-## 5. Keamanan & Privasi Data
+## 5. Struktur Database
+
+Aplikasi **Suara Masyarakat Kecil** menggunakan arsitektur penyimpanan ganda (*Offline-First*): database lokal di perangkat Android untuk kecepatan serta ketersediaan saat luring (*offline*), dan database cloud **MongoDB Atlas** sebagai sumber data terpusat lintas perangkat.
+
+### A. Database Lokal Relasional — Room SQLite (`suara_masyarakat_db`, v2)
+- **File sumber:** `app/src/main/java/com/example/data/local/AppDatabase.kt` & `ReportEntity.kt`
+- **Nama tabel:** `reports`
+- **Konfigurasi:** `version = 2`, `exportSchema = false`, `fallbackToDestructiveMigration(dropAllTables = true)`
+
+| Kolom | Tipe Kotlin / SQLite | Keterangan |
+| :--- | :--- | :--- |
+| `id` | `String` (**PK**) | ID unik laporan (contoh: `"rep-0142"`, `"rep-xxxxxxxx"`, atau `_id` dari MongoDB). |
+| `ticketCode` | `String` | Kode tiket laporan, format `SMK-YYYYMMDD-XXXX` (data awal `SR-...`). |
+| `deviceUid` | `String` | UUID unik perangkat pelapor yang dibuat dari DataStore. |
+| `isOwnedByThisDevice` | `Boolean` | Penanda apakah laporan dikirim dari perangkat ini (filter layar *Lacak Laporan*). |
+| `placeName` | `String` | Nama tempat atau patokan lokasi kejadian. |
+| `district` | `String` | Nama kecamatan atau wilayah. |
+| `address` | `String` | Alamat lengkap hasil *reverse geocoding* atau input pengguna. |
+| `latitude` | `Double` | Koordinat lintang GPS (`-90` s.d. `90`). |
+| `longitude` | `Double` | Koordinat bujur GPS (`-180` s.d. `180`). |
+| `spaceCategory` | `String` | Kunci kategori ruang: `public_space`, `public_service`, `transit`, `residential`. |
+| `barrierType` | `String` | Jenis hambatan / judul laporan yang dipilih atau ditulis pengguna. |
+| `severity` | `String` | Tingkat keparahan: `mild`, `moderate`, `severe`, `critical`. |
+| `affectedGroupsCsv` | `String` | Daftar kelompok terdampak dipisah tanda `|` (dibaca sebagai `List<String>` lewat getter `affectedGroups`). |
+| `description` | `String` | Deskripsi atau catatan tambahan pelapor. |
+| `photoBeforePath` | `String?` | Path file JPEG internal, `drawable:...`, URL `https://`, atau Data URL Base64. |
+| `photoAfterPath` | `String?` | Foto hasil perbaikan dari admin (opsional). |
+| `status` | `String` | Status tiket: `pending`, `verified`, `in_progress`, `resolved`, `rejected`. |
+| `adminNote` | `String` | Catatan tindak lanjut dari pengelola/admin. |
+| `assignedTeam` | `String` | Nama tim petugas lapangan yang ditugaskan. |
+| `createdAtMillis` | `Long` | Waktu pembuatan laporan (epoch milidetik). |
+| `updatedAtMillis` | `Long` | Waktu pembaruan terakhir (epoch milidetik). |
+| `isSynced` | `Boolean` | Status sinkronisasi ke MongoDB Atlas (default: `false`). |
+
+### B. Penyimpanan Preferensi Lokal — DataStore (`suara_prefs`)
+- **File sumber:** `app/src/main/java/com/example/data/local/UserPreferencesRepository.kt`
+
+| Key | Tipe Data | Nilai Default | Kegunaan |
+| :--- | :--- | :--- | :--- |
+| `is_first_launch` | `Boolean` | `true` | Menentukan apakah layar *onboarding* ditampilkan. |
+| `device_uid` | `String` | UUID acak otomatis | Identitas anonim perangkat pelapor. |
+| `is_simulated_offline` | `Boolean` | `false` | Status tombol simulasi mode Online/Offline. |
+| `api_base_url` | `String` | `BuildConfig.API_BASE_URL` | Alamat URL HTTPS server backend Railway. |
+
+### C. Database Cloud NoSQL — MongoDB Atlas (`suara_masyarakat_kecil`)
+- **File sumber:** `backend/server.js` (dikonfigurasi melalui `MONGODB_DB_NAME`, default `suara_masyarakat_kecil`)
+- **Koleksi utama:** `reports`
+- **Indeks koleksi:**
+  - `{ createdAt: -1 }` — mempercepat pengurutan laporan terbaru (batas ambil `200` dokumen per permintaan).
+  - `{ ticketCode: 1 }` (**unique**) — mencegah duplikasi kode tiket laporan.
+- **Nilai enum yang diizinkan (validasi server):**
+  - `ALLOWED_CATEGORIES`: `public_space`, `public_service`, `transit`, `residential`
+  - `ALLOWED_SEVERITIES`: `mild`, `moderate`, `severe`, `critical`
+  - `ALLOWED_STATUSES`: `pending`, `verified`, `in_progress`, `resolved`, `rejected`
+
+| Field Dokumen | Tipe MongoDB / JSON | Validasi & Default | Keterangan |
+| :--- | :--- | :--- | :--- |
+| `_id` | `ObjectId` | Otomatis | Kunci utama unik dokumen di MongoDB. |
+| `ticketCode` | `String` | Unik, regex `/^(SMK\|SR)-\d{8}-\d{4}$/` | Kode tiket resmi laporan. |
+| `deviceUid` | `String` | Wajib, maks. 128 karakter | ID perangkat pelapor. |
+| `placeName` | `String` | Wajib, maks. 200 karakter | Nama lokasi atau patokan. |
+| `district` | `String` | Maks. 120, default `'Pusat Kota'` | Kecamatan/wilayah. |
+| `address` | `String` | Maks. 300, default `placeName` | Alamat lengkap lokasi. |
+| `latitude` | `Number` | Wajib, `-90` s.d. `90` | Koordinat lintang GPS. |
+| `longitude` | `Number` | Wajib, `-180` s.d. `180` | Koordinat bujur GPS. |
+| `spaceCategory` | `String` | Wajib, maks. 40, enum kategori | Jenis ruang publik. |
+| `barrierType` | `String` | Wajib, maks. 200 karakter | Jenis hambatan / judul laporan. |
+| `severity` | `String` | Wajib, maks. 32, enum keparahan | Tingkat keparahan hambatan. |
+| `affectedGroups` | `Array<String>` | Maks. 8 item (tiap item maks. 60 karakter) | Daftar kelompok terdampak. |
+| `description` | `String` | Maks. 1500 karakter | Catatan detail tambahan. |
+| `photoBeforeUrl` | `String \| null` | Data URL JPEG/PNG Base64 atau `https://`, maks. `4.000.000` karakter | Foto kondisi awal. |
+| `photoAfterUrl` | `String \| null` | Default `null`, diisi admin saat `PATCH` | Foto sesudah perbaikan. |
+| `status` | `String` | Default `'pending'`, enum status | Status verifikasi/pengerjaan. |
+| `adminNote` | `String` | Maks. 1000, default `''` | Catatan petugas pengelola. |
+| `assignedTeam` | `String` | Maks. 100, default `''` | Tim lapangan yang bertugas. |
+| `createdAt` | `String` | Format ISO-8601 UTC | Waktu dokumen dibuat. |
+| `updatedAt` | `String` | Format ISO-8601 UTC | Waktu dokumen diperbarui. |
+
+#### Contoh Struktur Dokumen JSON (`reports`)
+```json
+{
+  "_id": "ObjectId(...)",
+  "ticketCode": "SMK-20261229-4821",
+  "deviceUid": "550e8400-e29b-41d4-a716-446655440000",
+  "placeName": "Halte Bus Cikini",
+  "district": "Menteng",
+  "address": "Jl. Pegangsaan Timur, Menteng, Jakarta Pusat",
+  "latitude": -6.1985,
+  "longitude": 106.8413,
+  "spaceCategory": "transit",
+  "barrierType": "Halte tanpa ramp kursi roda",
+  "severity": "severe",
+  "affectedGroups": ["Pengguna kursi roda", "Lansia"],
+  "description": "Akses naik ke peron terlalu tinggi tanpa bidang miring.",
+  "photoBeforeUrl": "data:image/jpeg;base64,...",
+  "photoAfterUrl": null,
+  "status": "pending",
+  "adminNote": "",
+  "assignedTeam": "",
+  "createdAt": "2026-12-29T08:30:00.000Z",
+  "updatedAt": "2026-12-29T08:30:00.000Z"
+}
+```
+
+### D. Pemetaan Field Room SQLite ↔ MongoDB Atlas
+| Room (`ReportEntity`) | MongoDB (`reports`) | Transformasi Saat Sinkronisasi |
+| :--- | :--- | :--- |
+| `id` | `_id` | Menggunakan string `ObjectId` dari server setelah tersinkronisasi. |
+| `affectedGroupsCsv` | `affectedGroups` | String dipisah `\|` (`"A\|B"`) dikonversi ke array JSON (`["A", "B"]`). |
+| `photoBeforePath` / `photoAfterPath` | `photoBeforeUrl` / `photoAfterUrl` | File JPEG lokal dikonversi menjadi Base64 Data URL saat diunggah. |
+| `createdAtMillis` / `updatedAtMillis` | `createdAt` / `updatedAt` | Epoch milidetik (`Long`) dikonversi ke string tanggal ISO-8601 UTC. |
+| `isOwnedByThisDevice`, `isSynced` | *(tidak dikirim)* | Atribut khusus internal di perangkat Android. |
+
+---
+
+## 6. Keamanan & Privasi Data
 
 1. **Pemisahan Kredensial:** URI koneksi **MongoDB Atlas** dan kata sandi admin **tidak disimpan** di dalam source code maupun APK Android; keduanya disimpan sebagai *environment variable* di Railway.
 2. **Autentikasi Pengelola:** Perubahan status laporan (`PATCH /api/reports/:id`) di server wajib menggunakan **Bearer token** yang dihasilkan dari `POST /api/admin/login`.
@@ -238,10 +353,10 @@ Navigasi dikelola secara *type-safe* menggunakan **Navigation Compose** dengan r
 
 ---
 
-## 6. Alur Poin Presentasi yang Disarankan
+## 7. Alur Poin Presentasi yang Disarankan
 
 1. **Latar Belakang & Masalah** — Pentingnya saluran pelaporan hambatan aksesibilitas publik yang mudah diakses warga.
 2. **Demo Fitur Utama** — Onboarding → Peta sebaran Beranda (filter keparahan, kategori, toggle Satelit) → Buat Laporan (GPS + pin peta + foto) → Lacak tiket → Panel Admin (verifikasi & penyelesaian).
-3. **Arsitektur Teknis** — Jelaskan pola **MVVM + Offline-First** (Room + Retrofit + Railway Express + MongoDB Atlas).
+3. **Arsitektur Teknis & Struktur Database** — Jelaskan pola **MVVM + Offline-First** serta skema penyimpanan ganda (tabel `reports` di Room SQLite, DataStore `suara_prefs`, dan koleksi `reports` di MongoDB Atlas beserta pemetaan field).
 4. **Keunggulan Teknis** — Peta gratis tanpa API key berbayar, pencarian alamat ganda (Geocoder + Nominatim), kompresi gambar otomatis, serta keamanan kredensial terpusat di backend.
 5. **Penutup & Pengembangan Lanjutan** — Integrasi notifikasi *push* untuk perubahan status tiket, kompresi/penyimpanan foto berbasis cloud object storage (S3/Cloudinary), dan pengujian pengguna di lapangan.
