@@ -344,7 +344,365 @@ Aplikasi **Suara Masyarakat Kecil** menggunakan arsitektur penyimpanan ganda (*O
 
 ---
 
-## 6. Keamanan & Privasi Data
+## 6. Class Diagram (Mermaid)
+
+Diagram kelas berikut menggambarkan relasi antar komponen utama aplikasi Android **Suara Masyarakat Kecil** beserta kontrak endpoint **REST API Backend** menggunakan pola **MVVM + Repository Pattern**.
+
+```mermaid
+classDiagram
+    direction TB
+
+    %% ===== ENTRY POINT & VIEWMODEL =====
+    class SuaraApplication {
+        +AppDatabase database
+        +UserPreferencesRepository preferencesRepository
+        +ReportRepository reportRepository
+        +onCreate() Unit
+    }
+
+    class MainActivity {
+        +onCreate(savedInstanceState) Unit
+    }
+
+    class MainViewModel {
+        -ReportRepository repository
+        -UserPreferencesRepository prefs
+        -String adminBearerToken
+        +StateFlow isOnline
+        +StateFlow isFirstLaunch
+        +StateFlow apiBaseUrl
+        +StateFlow allReports
+        +StateFlow myDeviceReports
+        +StateFlow stats
+        +StateFlow isSatelliteMap
+        +StateFlow berandaSeverityFilter
+        +StateFlow berandaCategoryFilter
+        +StateFlow isSyncing
+        +StateFlow isServerConnected
+        +StateFlow isAdminAuthenticated
+        +StateFlow statusBannerMessage
+        +completeOnboarding() Unit
+        +toggleNetworkSimulation() Unit
+        +toggleMapLayer() Unit
+        +setBerandaSeverityFilter(filter) Unit
+        +toggleBerandaCategoryFilter(categoryKey) Unit
+        +syncReports() Unit
+        +saveAndTestServerUrl(rawUrl) Pair
+        +loginAdmin(username, password) String
+        +logoutAdmin() Unit
+        +submitReport(...) ReportEntity
+        +updateAdminReport(...) Unit
+    }
+
+    class ReportStats {
+        +Int total
+        +Int pending
+        +Int inProgress
+        +Int resolved
+    }
+
+    %% ===== REPOSITORY LAYER =====
+    class ReportRepository {
+        -ReportDao reportDao
+        -UserPreferencesRepository prefs
+        +Flow allReports
+        +Flow myDeviceReports
+        +observeReport(reportId) Flow
+        +ensureSeeded() Unit
+        +checkServerHealth(baseUrl) Boolean
+        +syncWithServer(baseUrl) SyncOutcome
+        +createReport(...) ReportEntity
+        +loginAdminOnServer(baseUrl, username, password) Result~String~
+        +updateAdminStatus(...) Unit
+        -reconcileSeededCoordinates() Unit
+        -parseIsoTimestamp(iso) Long
+    }
+
+    class SyncOutcome {
+        +Boolean connected
+        +String message
+    }
+
+    %% ===== LOCAL DATA LAYER (ROOM & DATASTORE) =====
+    class AppDatabase {
+        <<abstract>>
+        -AppDatabase INSTANCE
+        +reportDao() ReportDao
+        +getInstance(context) AppDatabase
+    }
+
+    class ReportDao {
+        <<interface>>
+        +observeAllReports() Flow
+        +observeMyDeviceReports() Flow
+        +observeReportById(reportId) Flow
+        +getReportById(reportId) ReportEntity
+        +countReports() Int
+        +insertAll(reports) Unit
+        +insert(report) Unit
+        +getUnsyncedReports() List~ReportEntity~
+        +deleteById(reportId) Unit
+        +updateAdminProgress(...) Unit
+        +updateCoordinates(reportId, lat, lon, address) Unit
+    }
+
+    class ReportEntity {
+        +String id
+        +String ticketCode
+        +String deviceUid
+        +Boolean isOwnedByThisDevice
+        +String placeName
+        +String district
+        +String address
+        +Double latitude
+        +Double longitude
+        +String spaceCategory
+        +String barrierType
+        +String severity
+        +String affectedGroupsCsv
+        +String description
+        +String photoBeforePath
+        +String photoAfterPath
+        +String status
+        +String adminNote
+        +String assignedTeam
+        +Long createdAtMillis
+        +Long updatedAtMillis
+        +Boolean isSynced
+        +SpaceCategory categoryEnum
+        +SeverityLevel severityEnum
+        +ReportStatus statusEnum
+        +List~String~ affectedGroups
+    }
+
+    class UserPreferencesRepository {
+        -Context context
+        +Flow isFirstLaunch
+        +Flow isSimulatedOffline
+        +Flow apiBaseUrl
+        +completeOnboarding() Unit
+        +setSimulatedOffline(offline) Unit
+        +setApiBaseUrl(url) Unit
+        +getOrCreateDeviceUid() String
+    }
+
+    %% ===== DOMAIN MODELS (ENUMS) =====
+    class SpaceCategory {
+        <<enumeration>>
+        PUBLIC_SPACE
+        PUBLIC_SERVICE
+        TRANSIT
+        RESIDENTIAL
+        +String key
+        +String shortLabel
+        +String fullLabel
+        +List~String~ barriers
+        +fromKey(key) SpaceCategory
+    }
+
+    class SeverityLevel {
+        <<enumeration>>
+        MILD
+        MODERATE
+        SEVERE
+        CRITICAL
+        +String key
+        +String label
+        +String chipLabel
+        +Int rank
+        +fromKey(key) SeverityLevel
+    }
+
+    class ReportStatus {
+        <<enumeration>>
+        PENDING
+        VERIFIED
+        IN_PROGRESS
+        RESOLVED
+        REJECTED
+        +String key
+        +String label
+        +Int step
+        +fromKey(key) ReportStatus
+    }
+
+    class AffectedGroups {
+        <<object>>
+        +List~String~ all
+    }
+
+    %% ===== REMOTE API LAYER (RETROFIT) =====
+    class RetrofitClient {
+        <<object>>
+        -String cachedBaseUrl
+        -ApiService cachedService
+        +normalizeAndValidateBaseUrl(rawUrl) String
+        +getService(rawBaseUrl) ApiService
+    }
+
+    class ApiService {
+        <<interface>>
+        +checkHealth() HealthResponse
+        +getReports() List~ReportDto~
+        +createReport(request) ReportDto
+        +adminLogin(request) AdminLoginResponse
+        +updateReport(bearerToken, reportId, request) ReportDto
+    }
+
+    class HealthResponse {
+        +Boolean ok
+        +String database
+        +String timestamp
+    }
+
+    class ReportDto {
+        +String id
+        +String ticketCode
+        +String deviceUid
+        +String placeName
+        +String district
+        +String address
+        +Double latitude
+        +Double longitude
+        +String spaceCategory
+        +String barrierType
+        +String severity
+        +List~String~ affectedGroups
+        +String description
+        +String photoBeforeUrl
+        +String photoAfterUrl
+        +String status
+        +String adminNote
+        +String assignedTeam
+        +String createdAt
+        +String updatedAt
+    }
+
+    class CreateReportRequest {
+        +String ticketCode
+        +String deviceUid
+        +String placeName
+        +String district
+        +String address
+        +Double latitude
+        +Double longitude
+        +String spaceCategory
+        +String barrierType
+        +String severity
+        +List~String~ affectedGroups
+        +String description
+        +String photoBeforeUrl
+    }
+
+    class UpdateReportRequest {
+        +String status
+        +String adminNote
+        +String assignedTeam
+        +String photoAfterUrl
+    }
+
+    class AdminLoginRequest {
+        +String username
+        +String password
+    }
+
+    class AdminLoginResponse {
+        +String token
+        +Int expiresInHours
+    }
+
+    %% ===== UTILITIES =====
+    class LocationHelper {
+        <<object>>
+        +hasLocationPermission(context) Boolean
+        +isLocationServiceEnabled(context) Boolean
+        +isValidCoordinate(lat, lon) Boolean
+        +isLikelyIndonesia(lat, lon) Boolean
+        +openLocationSettings(context) Unit
+        +getCurrentLocationDetailed(context) LocationFetchResult
+        +reverseGeocode(context, lat, lon) LocationResultData
+    }
+
+    class LocationFetchResult {
+        <<sealed>>
+        Success
+        PermissionMissing
+        LocationDisabled
+        Unavailable
+    }
+
+    class LocationResultData {
+        +Double latitude
+        +Double longitude
+        +String placeName
+        +String district
+        +String address
+        +Boolean isFallback
+    }
+
+    class ImageUtils {
+        <<object>>
+        +createTempCameraUri(context) Uri
+        +compressAndSaveToAppStorage(context, sourceUri) String
+        +fileToBase64DataUrl(path) String
+        +decodeDataUrlBytes(dataUrl) ByteArray
+    }
+
+    class TimeFormatter {
+        <<object>>
+        +relativeTime(timestampMillis) String
+        +formatDateTime(timestampMillis) String
+        +formatCoordinates(lat, lon) String
+    }
+
+    %% ===== RELASI =====
+    SuaraApplication *-- AppDatabase : inisialisasi
+    SuaraApplication *-- UserPreferencesRepository : inisialisasi
+    SuaraApplication *-- ReportRepository : inisialisasi
+    MainActivity --> MainViewModel : mengobservasi state
+    MainViewModel --> SuaraApplication : akses dependensi
+    MainViewModel --> ReportRepository : panggil logika data
+    MainViewModel --> UserPreferencesRepository : baca preferensi
+    MainViewModel --> ReportStats : menghasilkan statistik
+    MainViewModel ..> RetrofitClient : validasi URL server
+
+    ReportRepository --> ReportDao : baca/tulis cache
+    ReportRepository --> UserPreferencesRepository : ambil deviceUid & URL
+    ReportRepository ..> RetrofitClient : ambil klien API
+    ReportRepository ..> SyncOutcome : mengembalikan hasil
+    ReportRepository ..> ImageUtils : konversi foto Base64
+    ReportRepository ..> ReportDto : pemetaan ke entitas
+
+    AppDatabase *-- ReportDao : menyediakan
+    ReportDao ..> ReportEntity : CRUD
+    ReportEntity --> SpaceCategory : categoryEnum
+    ReportEntity --> SeverityLevel : severityEnum
+    ReportEntity --> ReportStatus : statusEnum
+    MainViewModel ..> AffectedGroups : opsi kelompok
+
+    RetrofitClient --> ApiService : membuat
+    ApiService ..> HealthResponse : response
+    ApiService ..> ReportDto : response
+    ApiService ..> CreateReportRequest : request
+    ApiService ..> UpdateReportRequest : request
+    ApiService ..> AdminLoginRequest : request
+    ApiService ..> AdminLoginResponse : response
+
+    LocationHelper ..> LocationFetchResult : mengembalikan
+    LocationHelper ..> LocationResultData : mengembalikan
+    MainActivity ..> LocationHelper : deteksi GPS & geocoding
+    MainActivity ..> ImageUtils : kamera & kompresi foto
+    MainActivity ..> TimeFormatter : format waktu & koordinat
+```
+
+> **Keterangan Relasi:**
+> - `*--` (**Komposisi**): kepemilikan siklus hidup langsung (mis. `SuaraApplication` menginisialisasi `AppDatabase`, `ReportRepository`, dan `UserPreferencesRepository`).
+> - `-->` (**Asosiasi**): referensi atau ketergantungan utama antar lapisan (mis. `MainViewModel` ke `ReportRepository`).
+> - `..>` (**Dependensi**): penggunaan sementara sebagai parameter, *return type*, atau utilitas (mis. `ReportRepository` memanggil `RetrofitClient` dan `ImageUtils`).
+
+---
+
+## 7. Keamanan & Privasi Data
 
 1. **Pemisahan Kredensial:** URI koneksi **MongoDB Atlas** dan kata sandi admin **tidak disimpan** di dalam source code maupun APK Android; keduanya disimpan sebagai *environment variable* di Railway.
 2. **Autentikasi Pengelola:** Perubahan status laporan (`PATCH /api/reports/:id`) di server wajib menggunakan **Bearer token** yang dihasilkan dari `POST /api/admin/login`.
@@ -353,10 +711,10 @@ Aplikasi **Suara Masyarakat Kecil** menggunakan arsitektur penyimpanan ganda (*O
 
 ---
 
-## 7. Alur Poin Presentasi yang Disarankan
+## 8. Alur Poin Presentasi yang Disarankan
 
 1. **Latar Belakang & Masalah** — Pentingnya saluran pelaporan hambatan aksesibilitas publik yang mudah diakses warga.
 2. **Demo Fitur Utama** — Onboarding → Peta sebaran Beranda (filter keparahan, kategori, toggle Satelit) → Buat Laporan (GPS + pin peta + foto) → Lacak tiket → Panel Admin (verifikasi & penyelesaian).
-3. **Arsitektur Teknis & Struktur Database** — Jelaskan pola **MVVM + Offline-First** serta skema penyimpanan ganda (tabel `reports` di Room SQLite, DataStore `suara_prefs`, dan koleksi `reports` di MongoDB Atlas beserta pemetaan field).
+3. **Arsitektur Teknis, Database & Class Diagram** — Jelaskan pola **MVVM + Offline-First**, skema penyimpanan ganda (Room SQLite, DataStore, MongoDB Atlas), serta relasi antar kelas lewat **Class Diagram Mermaid**.
 4. **Keunggulan Teknis** — Peta gratis tanpa API key berbayar, pencarian alamat ganda (Geocoder + Nominatim), kompresi gambar otomatis, serta keamanan kredensial terpusat di backend.
 5. **Penutup & Pengembangan Lanjutan** — Integrasi notifikasi *push* untuk perubahan status tiket, kompresi/penyimpanan foto berbasis cloud object storage (S3/Cloudinary), dan pengujian pengguna di lapangan.
